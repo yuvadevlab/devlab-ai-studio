@@ -33,6 +33,7 @@ export const StudioApiRoute = {
   GATEWAY_RUN_REDIRECT: "runs/:runId/redirect",
   GATEWAY_RUN_ACTION_CONFIRM: "runs/:runId/actions/:actionId/confirm",
   GATEWAY_RUN_ACTION_REJECT: "runs/:runId/actions/:actionId/reject",
+  GATEWAY_RUN_FEEDBACK: "runs/:runId/feedback",
   STREAM: "stream",
   FEEDBACK: "feedback",
 } as const;

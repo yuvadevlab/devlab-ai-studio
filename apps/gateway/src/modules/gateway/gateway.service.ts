@@ -5,11 +5,13 @@
  */
 
 import crypto from "node:crypto";
-import { Injectable } from "@nestjs/common";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
 import {
-  CATALOG_BOUNDS,
+  CRYPTO_CONSTANTS,
+  FeedbackRating,
+  StudioApiRoute,
   StudioRunStatus,
-  TelemetryEventType,
+  buildStudioApiUrl,
 } from "@devlab-ai-studio/shared-types";
 import type { GatewayRunRequest, ResolvedModelTarget } from "@devlab-ai-studio/validation";
 import {
@@ -18,28 +20,64 @@ import {
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
 import { Logger } from "@yuva-devlab/logger";
+import { loadGatewayConfig } from "../../config/gateway-config";
 import { ProfileCacheService } from "../../common/cache/profile-cache.service";
+import { StudioHttpClient } from "../../common/http/studio-http.client";
 import { TelemetryPublisherService } from "../../common/telemetry/telemetry-publisher.service";
+import {
+  appendAssistantToolCallMessage,
+  buildInitialGatewayMessages,
+  computeTargetCostUsd,
+  emitFinalRunStreamEvents,
+  executeTurnWithFallbacks,
+} from "./gateway-run.helper";
+import { buildRunTelemetryEvent } from "./gateway-telemetry.helper";
 import { GatewayToolRunnerService, type GatewayEventSink } from "./gateway-tool-runner.service";
-import { executeToolAwareModelStream, type GatewayChatMessage } from "./llm-tool-stream.executor";
 import type { McpRequestContext } from "./mcp-client.service";
 import { RunEventStoreService } from "./run-event-store.service";
-
-const TOKENS_PER_MILLION = 1_000_000;
 
 @Injectable()
 export class GatewayService {
   private readonly logger = new Logger(GatewayService.name);
+  private readonly config = loadGatewayConfig();
 
   constructor(
     private readonly profileCache: ProfileCacheService,
     private readonly telemetry: TelemetryPublisherService,
     private readonly runStore: RunEventStoreService,
     private readonly toolRunner: GatewayToolRunnerService,
+    private readonly httpClient: StudioHttpClient,
   ) {}
 
-  verifyAppKey(_appSlug: string, authorizationHeader?: string): void {
-    this.profileCache.verifyAppKey(authorizationHeader ?? "");
+  async submitFeedback(
+    appSlug: string,
+    runId: string,
+    rating: FeedbackRating,
+    comment?: string,
+  ): Promise<unknown> {
+    const url = buildStudioApiUrl(
+      this.config.studioApiUrl,
+      StudioApiRoute.APPS,
+      appSlug,
+      StudioApiRoute.ANALYTICS,
+      StudioApiRoute.FEEDBACK,
+    );
+    return this.httpClient.postJson(url, { runId, rating, comment });
+  }
+
+  async verifyAppKey(_appSlug: string, authorizationHeader?: string): Promise<void> {
+    const rawToken = authorizationHeader?.replace(/^Bearer\s+/i, "").trim();
+    if (!rawToken) {
+      throw new UnauthorizedException("Missing authorization token");
+    }
+    if (!rawToken.startsWith(CRYPTO_CONSTANTS.APP_KEY_PREFIX)) {
+      return;
+    }
+    try {
+      await this.profileCache.verifyAppKey(rawToken);
+    } catch {
+      throw new UnauthorizedException("Invalid or inactive consumer app key");
+    }
   }
 
   startBackgroundRun(
@@ -93,21 +131,33 @@ export class GatewayService {
       return;
     }
 
+    this.telemetry.publish(
+      buildRunTelemetryEvent({
+        runId,
+        appId: resolved.appId,
+        profileId: resolved.profileId,
+        profileVersion: resolved.policy.profileVersion,
+        userId: input.userId,
+        status: StudioRunStatus.RUNNING,
+        durationMs: 0,
+        tokensIn: 0,
+        tokensOut: 0,
+        reasoningTokens: 0,
+        totalCostUsd: 0,
+      }),
+    );
+
     const tools = await this.toolRunner.discoverTools(
       runId,
       resolved.mcpEndpointUrl,
       mcpContext,
       emit,
     );
-    const messages: GatewayChatMessage[] = [];
-    if (resolved.systemPrompt) messages.push({ role: "system", content: resolved.systemPrompt });
-    for (const m of input.messages ?? []) {
-      messages.push({
-        role: m.role.toLowerCase() as "system" | "user" | "assistant",
-        content: m.content,
-      });
-    }
-    if (input.prompt) messages.push({ role: "user", content: input.prompt });
+    const messages = buildInitialGatewayMessages(
+      resolved.systemPrompt,
+      input.messages,
+      input.prompt,
+    );
 
     const targets: ResolvedModelTarget[] = [resolved.primaryModel, ...resolved.fallbackModels];
     const maxTurns = Math.max(1, resolved.policy.maxTurns);
@@ -130,34 +180,24 @@ export class GatewayService {
         messages.push({ role: "user", content: `[User Redirect]: ${instruction}` });
       }
 
-      let turnResult: Awaited<ReturnType<typeof executeToolAwareModelStream>> | undefined;
-      for (const target of targets) {
-        try {
-          turnResult = await executeToolAwareModelStream(
-            target,
-            {
-              messages,
-              tools,
-              temperature: resolved.policy.temperature,
-              maxTokens: resolved.policy.maxTokens,
-            },
-            {
-              signal,
-              onDelta: (content) => emit({ type: AgentStreamEventType.TOKEN, content }),
-              onReasoning: (content) => emit({ type: AgentStreamEventType.REASONING, content }),
-            },
-          );
-          usedTarget = target;
-          break;
-        } catch (err) {
-          lastError = (err as Error).message;
+      const attemptOutcome = await executeTurnWithFallbacks({
+        runId,
+        targets,
+        messages,
+        tools,
+        temperature: resolved.policy.temperature,
+        maxTokens: resolved.policy.maxTokens,
+        signal,
+        emit,
+        publishTelemetry: (ev) => this.telemetry.publish(ev),
+        onAttemptError: (target, msg) =>
           this.logger.warn(
-            `[executeRun] Target ${target.provider}/${target.modelId} failed: ${lastError}`,
-          );
-          if (signal.aborted) break;
-        }
-      }
-
+            `[executeRun] Target ${target.provider}/${target.modelId} failed: ${msg}`,
+          ),
+      });
+      if (attemptOutcome.usedTarget) usedTarget = attemptOutcome.usedTarget;
+      if (attemptOutcome.lastError) lastError = attemptOutcome.lastError;
+      const turnResult = attemptOutcome.turnResult;
       if (!turnResult) break;
 
       totalInputTokens += turnResult.inputTokens;
@@ -173,15 +213,7 @@ export class GatewayService {
       }
 
       totalToolCalls += turnResult.toolCalls.length;
-      messages.push({
-        role: "assistant",
-        content: turnResult.text,
-        tool_calls: turnResult.toolCalls.map((tc) => ({
-          id: tc.id,
-          type: "function",
-          function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
-        })),
-      });
+      appendAssistantToolCallMessage(messages, turnResult.text, turnResult.toolCalls);
 
       await this.toolRunner.executeToolCalls({
         runId,
@@ -197,64 +229,42 @@ export class GatewayService {
     }
 
     const totalDurationMs = Date.now() - startedAt;
-    const effectiveInputRate = Math.max(
-      usedTarget.inputCostPer1M,
-      CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M,
-    );
-    const effectiveOutputRate = Math.max(
-      usedTarget.outputCostPer1M,
-      CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M,
-    );
-    const costUsd =
-      (totalInputTokens / TOKENS_PER_MILLION) * effectiveInputRate +
-      (totalOutputTokens / TOKENS_PER_MILLION) * effectiveOutputRate;
-
-    if (finalSuccess && !signal.aborted) {
-      emit({
-        type: AgentStreamEventType.USAGE,
+    const costUsd = computeTargetCostUsd(usedTarget, totalInputTokens, totalOutputTokens);
+    emitFinalRunStreamEvents({
+      runId,
+      finalSuccess,
+      aborted: signal.aborted,
+      lastError,
+      usedTarget,
+      totalDurationMs,
+      totalInputTokens,
+      totalOutputTokens,
+      totalCachedTokens,
+      totalReasoningTokens,
+      totalToolCalls,
+      firstTtftMs,
+      costUsd,
+      emit,
+    });
+    this.telemetry.publish(
+      buildRunTelemetryEvent({
+        runId,
+        appId: resolved.appId,
+        profileId: resolved.profileId,
+        profileVersion: resolved.policy.profileVersion,
+        userId: input.userId,
+        status: signal.aborted
+          ? StudioRunStatus.CANCELLED
+          : finalSuccess
+            ? StudioRunStatus.SUCCESS
+            : StudioRunStatus.FAILED,
+        durationMs: totalDurationMs,
         tokensIn: totalInputTokens,
         tokensOut: totalOutputTokens,
-        cachedTokens: totalCachedTokens,
         reasoningTokens: totalReasoningTokens,
-        totalTokens: totalInputTokens + totalOutputTokens,
-        costUsd,
-        modelId: usedTarget.modelId,
-        provider: usedTarget.provider,
-        latencyMs: totalDurationMs,
-        ttftMs: firstTtftMs,
-        contextWindow: usedTarget.contextWindow,
-        contextUsedTokens: totalInputTokens,
-        toolCallCount: totalToolCalls,
-      });
-      emit({
-        type: AgentStreamEventType.RUN_STATUS,
-        runId,
-        status: AgentExecutionStatus.COMPLETED,
-      });
-    } else if (!signal.aborted) {
-      emit({ type: AgentStreamEventType.ERROR, error: lastError });
-      emit({ type: AgentStreamEventType.RUN_STATUS, runId, status: AgentExecutionStatus.FAILED });
-    }
-
-    emit({ type: AgentStreamEventType.DONE });
-    this.telemetry.publish({
-      type: TelemetryEventType.RUN_RECORDED,
-      runId,
-      appId: resolved.appId,
-      profileId: resolved.profileId,
-      profileVersion: resolved.policy.profileVersion,
-      userId: input.userId,
-      status: signal.aborted
-        ? StudioRunStatus.CANCELLED
-        : finalSuccess
-          ? StudioRunStatus.SUCCESS
-          : StudioRunStatus.FAILED,
-      durationMs: totalDurationMs,
-      tokensIn: totalInputTokens,
-      tokensOut: totalOutputTokens,
-      reasoningTokens: totalReasoningTokens,
-      totalCostUsd: costUsd,
-      errorCode: finalSuccess ? undefined : lastError.slice(0, 64),
-    });
+        totalCostUsd: costUsd,
+        errorCode: finalSuccess ? undefined : lastError.slice(0, 64),
+      }),
+    );
   }
 }

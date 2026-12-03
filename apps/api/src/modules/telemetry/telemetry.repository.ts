@@ -14,25 +14,37 @@ export class TelemetryRepository {
 
     await this.prisma.client.$transaction(async (tx) => {
       if (runs.length > 0) {
-        await tx.agentRun.createMany({
-          data: runs.map((r) => ({
-            id: r.runId,
-            appId: r.appId,
-            profileId: r.profileId,
-            profileVersion: r.profileVersion,
-            userId: r.userId,
-            conversationId: r.conversationId,
-            status: r.status,
-            durationMs: r.durationMs,
-            tokensIn: r.tokensIn,
-            tokensOut: r.tokensOut,
-            reasoningTokens: r.reasoningTokens,
-            totalCostUsd: r.totalCostUsd,
-            errorCode: r.errorCode,
-            completedAt: new Date(),
-          })),
-          skipDuplicates: true,
-        });
+        for (const r of runs) {
+          await tx.agentRun.upsert({
+            where: { id: r.runId },
+            create: {
+              id: r.runId,
+              appId: r.appId,
+              profileId: r.profileId,
+              profileVersion: r.profileVersion,
+              userId: r.userId,
+              conversationId: r.conversationId,
+              status: r.status,
+              durationMs: r.durationMs,
+              tokensIn: r.tokensIn,
+              tokensOut: r.tokensOut,
+              reasoningTokens: r.reasoningTokens,
+              totalCostUsd: r.totalCostUsd,
+              errorCode: r.errorCode,
+              completedAt: r.status === "RUNNING" ? null : new Date(),
+            },
+            update: {
+              status: r.status,
+              durationMs: r.durationMs,
+              tokensIn: r.tokensIn,
+              tokensOut: r.tokensOut,
+              reasoningTokens: r.reasoningTokens,
+              totalCostUsd: r.totalCostUsd,
+              errorCode: r.errorCode,
+              completedAt: r.status === "RUNNING" ? null : new Date(),
+            },
+          });
+        }
       }
 
       if (attempts.length > 0) {

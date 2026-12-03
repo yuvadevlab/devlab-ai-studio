@@ -34,3 +34,11 @@ export const StudioAttemptStatus = {
 } as const;
 
 export type StudioAttemptStatus = (typeof StudioAttemptStatus)[keyof typeof StudioAttemptStatus];
+
+/** User feedback rating matching Prisma `FeedbackRating`. */
+export const FeedbackRating = {
+  UP: "UP",
+  DOWN: "DOWN",
+} as const;
+
+export type FeedbackRating = (typeof FeedbackRating)[keyof typeof FeedbackRating];

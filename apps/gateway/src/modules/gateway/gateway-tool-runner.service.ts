@@ -6,16 +6,18 @@
 
 import { Injectable } from "@nestjs/common";
 import {
-  AgentCardType,
   AgentExecutionStatus,
-  AgentRiskLevel,
   AgentStreamEventType,
   AgentToolCategory,
-  type AgentCard,
-  type AgentEditableParam,
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
 import { Logger } from "@yuva-devlab/logger";
+import { TelemetryPublisherService } from "../../common/telemetry/telemetry-publisher.service";
+import {
+  buildConfirmationRequiredEvent,
+  buildToolTelemetryEvent,
+  emitDiscoveryActivity,
+} from "./gateway-telemetry.helper";
 import type { GatewayChatMessage, StreamedToolCall } from "./llm-tool-stream.executor";
 import {
   McpClientService,
@@ -33,6 +35,7 @@ export class GatewayToolRunnerService {
   constructor(
     private readonly mcpClient: McpClientService,
     private readonly runStore: RunEventStoreService,
+    private readonly telemetry: TelemetryPublisherService,
   ) {}
 
   async discoverTools(
@@ -45,44 +48,28 @@ export class GatewayToolRunnerService {
     const activityId = `act-mcp-discover-${runId}`;
     const startedAtMs = Date.now();
     const startedAt = new Date(startedAtMs).toISOString();
-    emit({
-      type: AgentStreamEventType.ACTIVITY,
-      activity: {
-        id: activityId,
-        title: "Discovering workspace tools via MCP",
-        status: AgentExecutionStatus.RUNNING,
-        startedAt,
-      },
-    });
+    emitDiscoveryActivity(emit, activityId, AgentExecutionStatus.RUNNING, startedAt, startedAtMs);
     try {
       const tools = await this.mcpClient.listTools(mcpEndpointUrl, mcpContext);
-      emit({
-        type: AgentStreamEventType.ACTIVITY,
-        activity: {
-          id: activityId,
-          title: "Discovering workspace tools via MCP",
-          status: AgentExecutionStatus.COMPLETED,
-          startedAt,
-          completedAt: new Date().toISOString(),
-          durationMs: Date.now() - startedAtMs,
-          summary: `${tools.length} tools available`,
-        },
-      });
+      emitDiscoveryActivity(
+        emit,
+        activityId,
+        AgentExecutionStatus.COMPLETED,
+        startedAt,
+        startedAtMs,
+        `${tools.length} tools available`,
+      );
       return tools;
     } catch (error) {
       this.logger.warn(`[discoverTools] MCP discovery failed: ${(error as Error).message}`);
-      emit({
-        type: AgentStreamEventType.ACTIVITY,
-        activity: {
-          id: activityId,
-          title: "Discovering workspace tools via MCP",
-          status: AgentExecutionStatus.FAILED,
-          startedAt,
-          completedAt: new Date().toISOString(),
-          durationMs: Date.now() - startedAtMs,
-          summary: (error as Error).message,
-        },
-      });
+      emitDiscoveryActivity(
+        emit,
+        activityId,
+        AgentExecutionStatus.FAILED,
+        startedAt,
+        startedAtMs,
+        (error as Error).message,
+      );
       return [];
     }
   }
@@ -139,14 +126,13 @@ export class GatewayToolRunnerService {
         const resultPayload = structured ?? {
           text: mcpResult.content.map((c) => c.text ?? "").join("\n"),
         };
-        emit({
-          type: AgentStreamEventType.TOOL_RESULT,
-          callId: tc.id,
-          tool: tc.name,
+        this.emitToolOutcome({
+          runId,
+          tc,
           ok: !mcpResult.isError,
-          result: JSON.stringify(resultPayload),
-          durationMs: Date.now() - toolStartedAt,
-          completedAt: new Date().toISOString(),
+          resultPayload,
+          toolStartedAt,
+          emit,
         });
         messages.push({
           role: "tool",
@@ -155,14 +141,14 @@ export class GatewayToolRunnerService {
         });
       } catch (err) {
         const errMsg = (err as Error).message;
-        emit({
-          type: AgentStreamEventType.TOOL_RESULT,
-          callId: tc.id,
-          tool: tc.name,
+        this.emitToolOutcome({
+          runId,
+          tc,
           ok: false,
           error: errMsg,
-          durationMs: Date.now() - toolStartedAt,
-          completedAt: new Date().toISOString(),
+          errorCode: errMsg.slice(0, 64),
+          toolStartedAt,
+          emit,
         });
         messages.push({
           role: "tool",
@@ -185,18 +171,6 @@ export class GatewayToolRunnerService {
     const { runId, tc, structured, mcpEndpointUrl, mcpContext, toolStartedAt, emit } = params;
     const actionId = structured.actionId as string;
     const version = typeof structured.version === "number" ? structured.version : 1;
-    const editableParams = Array.isArray(structured.editableParams)
-      ? (structured.editableParams as AgentEditableParam[])
-      : undefined;
-
-    const card: AgentCard =
-      structured.card && typeof structured.card === "object" && "type" in structured.card
-        ? (structured.card as AgentCard)
-        : {
-            type: AgentCardType.CONFIRMATION,
-            title:
-              typeof structured.summary === "string" ? structured.summary : `Confirm ${tc.name}`,
-          };
 
     emit({
       type: AgentStreamEventType.RUN_STATUS,
@@ -204,18 +178,7 @@ export class GatewayToolRunnerService {
       status: AgentExecutionStatus.WAITING_APPROVAL,
       timestamp: new Date().toISOString(),
     });
-    emit({
-      type: AgentStreamEventType.CONFIRMATION_REQUIRED,
-      actionId,
-      version,
-      tool: tc.name,
-      reason: typeof structured.reason === "string" ? structured.reason : undefined,
-      expectedOutcome:
-        typeof structured.expectedOutcome === "string" ? structured.expectedOutcome : undefined,
-      riskLevel: (structured.riskLevel as AgentRiskLevel | undefined) ?? AgentRiskLevel.MEDIUM,
-      editableParams,
-      card,
-    });
+    emit(buildConfirmationRequiredEvent(tc.name, actionId, version, structured));
 
     const decision = await this.runStore.awaitActionDecision(runId, actionId, version, tc.name);
     emit({
@@ -239,14 +202,13 @@ export class GatewayToolRunnerService {
       const resultPayload = confirmedResult.structuredContent ?? {
         text: confirmedResult.content.map((c) => c.text ?? "").join("\n"),
       };
-      emit({
-        type: AgentStreamEventType.TOOL_RESULT,
-        callId: tc.id,
-        tool: tc.name,
+      this.emitToolOutcome({
+        runId,
+        tc,
         ok: !confirmedResult.isError,
-        result: JSON.stringify(resultPayload),
-        durationMs: Date.now() - toolStartedAt,
-        completedAt: new Date().toISOString(),
+        resultPayload,
+        toolStartedAt,
+        emit,
       });
       return resultPayload;
     }
@@ -255,16 +217,48 @@ export class GatewayToolRunnerService {
       rejected: true,
       reason: decision.reason ?? "User rejected the action",
     };
-    emit({
-      type: AgentStreamEventType.TOOL_RESULT,
-      callId: tc.id,
-      tool: tc.name,
+    this.emitToolOutcome({
+      runId,
+      tc,
       ok: false,
+      resultPayload: rejectedPayload,
       error: rejectedPayload.reason,
-      result: JSON.stringify(rejectedPayload),
-      durationMs: Date.now() - toolStartedAt,
-      completedAt: new Date().toISOString(),
+      errorCode: "USER_REJECTED",
+      toolStartedAt,
+      emit,
     });
     return rejectedPayload;
+  }
+
+  private emitToolOutcome(params: {
+    runId: string;
+    tc: StreamedToolCall;
+    ok: boolean;
+    resultPayload?: Record<string, unknown>;
+    error?: string;
+    errorCode?: string;
+    toolStartedAt: number;
+    emit: (event: AgentStreamEvent) => void;
+  }): void {
+    const durationMs = Date.now() - params.toolStartedAt;
+    params.emit({
+      type: AgentStreamEventType.TOOL_RESULT,
+      callId: params.tc.id,
+      tool: params.tc.name,
+      ok: params.ok,
+      ...(params.resultPayload ? { result: JSON.stringify(params.resultPayload) } : {}),
+      ...(params.error ? { error: params.error } : {}),
+      durationMs,
+      completedAt: new Date().toISOString(),
+    });
+    this.telemetry.publish(
+      buildToolTelemetryEvent({
+        runId: params.runId,
+        toolName: params.tc.name,
+        durationMs,
+        ok: params.ok,
+        errorCode: params.errorCode,
+      }),
+    );
   }
 }

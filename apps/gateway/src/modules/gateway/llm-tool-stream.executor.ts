@@ -7,6 +7,7 @@
 
 import type { ResolvedModelTarget } from "@devlab-ai-studio/validation";
 import { HttpHeader, HttpHeaderValue, HttpMethod } from "@devlab-ai-studio/shared-types";
+import { prepareOpenAiToolPayload } from "./gateway-run.helper";
 import { executeModelStream } from "./llm-stream.executor";
 import type { McpToolDefinition } from "./mcp-client.service";
 
@@ -125,10 +126,10 @@ export async function executeToolAwareModelStream(
     headers[HttpHeader.AUTHORIZATION] = `${HttpHeaderValue.BEARER_PREFIX}${target.apiKey}`;
   }
 
-  const openAiTools = params.tools.map((tool) => ({
-    type: "function",
-    function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
-  }));
+  const { openAiTools, sanitizedMessages, sanitizedToOriginalName } = prepareOpenAiToolPayload(
+    params.tools,
+    params.messages,
+  );
 
   const response = await fetch(endpoint, {
     method: HttpMethod.POST,
@@ -136,7 +137,7 @@ export async function executeToolAwareModelStream(
     signal: callbacks.signal,
     body: JSON.stringify({
       model: target.modelId,
-      messages: params.messages,
+      messages: sanitizedMessages,
       tools: openAiTools,
       tool_choice: "auto",
       temperature: params.temperature,
@@ -183,6 +184,15 @@ export async function executeToolAwareModelStream(
         continue;
       }
 
+      if (parsed.error) {
+        const errObj = parsed.error as { message?: string; code?: string | number } | string;
+        const msg =
+          typeof errObj === "string"
+            ? errObj
+            : errObj.message || `Stream error (${errObj.code ?? "unknown"})`;
+        throw new Error(msg);
+      }
+
       const usage = parsed.usage as
         | {
             prompt_tokens?: number;
@@ -205,6 +215,7 @@ export async function executeToolAwareModelStream(
             delta?: {
               content?: string;
               reasoning_content?: string;
+              reasoning?: string;
               tool_calls?: Array<{
                 index?: number;
                 id?: string;
@@ -217,10 +228,11 @@ export async function executeToolAwareModelStream(
       const delta = choices?.[0]?.delta;
       if (!delta) continue;
 
-      if (delta.reasoning_content) {
+      const reasoningChunk = delta.reasoning_content ?? delta.reasoning;
+      if (reasoningChunk) {
         if (ttftMs === undefined) ttftMs = Date.now() - startedAt;
-        reasoning += delta.reasoning_content;
-        callbacks.onReasoning(delta.reasoning_content);
+        reasoning += reasoningChunk;
+        callbacks.onReasoning(reasoningChunk);
       }
 
       if (delta.content) {
@@ -248,7 +260,11 @@ export async function executeToolAwareModelStream(
 
   const toolCalls: StreamedToolCall[] = Array.from(toolAcc.values())
     .filter((t) => Boolean(t.name))
-    .map((t) => ({ id: t.id, name: t.name, arguments: parseJsonObject(t.argumentsText) }));
+    .map((t) => ({
+      id: t.id,
+      name: sanitizedToOriginalName.get(t.name) ?? t.name,
+      arguments: parseJsonObject(t.argumentsText),
+    }));
 
   return {
     text,

@@ -18,6 +18,7 @@ import {
   Res,
 } from "@nestjs/common";
 import {
+  FeedbackRating,
   HttpHeader,
   HttpHeaderValue,
   SSE_HTTP_STATUS_OK,
@@ -30,6 +31,7 @@ import {
   formatSseFrame,
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
+import { loadGatewayConfig } from "../../config/gateway-config";
 import { GatewayService } from "./gateway.service";
 import type { McpRequestContext } from "./mcp-client.service";
 import { RunEventStoreService } from "./run-event-store.service";
@@ -43,17 +45,32 @@ interface FastifyRawReply {
   };
 }
 
-function buildSseHeaders(): Record<string, string> {
+function buildSseHeaders(
+  origin?: string,
+  allowedOrigins?: ReadonlySet<string>,
+): Record<string, string> {
+  const corsAllowed =
+    origin && allowedOrigins && (allowedOrigins.has(origin) || allowedOrigins.has("*"));
+
   return {
     [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.SSE_CONTENT_TYPE,
     [HttpHeader.CACHE_CONTROL]: HttpHeaderValue.SSE_CACHE_CONTROL,
     [HttpHeader.CONNECTION]: HttpHeaderValue.KEEP_ALIVE,
     [HttpHeader.ACCEL_BUFFERING]: HttpHeaderValue.NO,
+    ...(corsAllowed
+      ? {
+          "Access-Control-Allow-Origin": origin,
+          "Access-Control-Allow-Credentials": "true",
+          Vary: "Origin",
+        }
+      : {}),
   };
 }
 
 @Controller(StudioApiRoute.GATEWAY)
 export class GatewayController {
+  private readonly allowedCorsOrigins = new Set(loadGatewayConfig().corsOrigins);
+
   constructor(
     private readonly gatewayService: GatewayService,
     private readonly runStore: RunEventStoreService,
@@ -73,13 +90,16 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    this.gatewayService.verifyAppKey(
+    await this.gatewayService.verifyAppKey(
       appSlug,
       headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
     );
 
     const mcpContext = this.extractMcpContext(headers);
-    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders());
+    reply.raw.writeHead(
+      SSE_HTTP_STATUS_OK,
+      buildSseHeaders(headers.origin, this.allowedCorsOrigins),
+    );
 
     const writeEvent = (event: AgentStreamEvent) => {
       reply.raw.write(formatSseFrame(event));
@@ -93,7 +113,7 @@ export class GatewayController {
   }
 
   @Post(StudioApiRoute.GATEWAY_RUNS)
-  startRun(@Body() body: unknown, @Headers() headers: Record<string, string | undefined>) {
+  async startRun(@Body() body: unknown, @Headers() headers: Record<string, string | undefined>) {
     const parsed = gatewayRunRequestSchema.safeParse(body);
     if (!parsed.success || !parsed.data.appSlug) {
       throw new BadRequestException(
@@ -102,7 +122,7 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    this.gatewayService.verifyAppKey(
+    await this.gatewayService.verifyAppKey(
       appSlug,
       headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
     );
@@ -117,6 +137,7 @@ export class GatewayController {
   replayAndTailEvents(
     @Param("runId") runId: string,
     @Query("afterSeq") afterSeqRaw: string | undefined,
+    @Headers() headers: Record<string, string | undefined>,
     @Res() reply: FastifyRawReply,
   ): void {
     const run = this.runStore.getRun(runId);
@@ -125,7 +146,10 @@ export class GatewayController {
     }
 
     const afterSeq = afterSeqRaw ? Number.parseInt(afterSeqRaw, 10) || 0 : 0;
-    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders());
+    reply.raw.writeHead(
+      SSE_HTTP_STATUS_OK,
+      buildSseHeaders(headers.origin, this.allowedCorsOrigins),
+    );
 
     const missed = this.runStore.getEventsAfter(runId, afterSeq);
     let alreadyDone = false;
@@ -227,6 +251,21 @@ export class GatewayController {
       throw new BadRequestException(result.error);
     }
     return { ok: true, runId, actionId, approved: false };
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUN_FEEDBACK)
+  submitFeedback(
+    @Param("runId") runId: string,
+    @Body() body: { appSlug?: string; rating?: FeedbackRating; comment?: string },
+  ) {
+    const appSlug = body?.appSlug?.trim();
+    if (!appSlug) {
+      throw new BadRequestException("appSlug is required");
+    }
+    if (body?.rating !== FeedbackRating.UP && body?.rating !== FeedbackRating.DOWN) {
+      throw new BadRequestException("rating must be UP or DOWN");
+    }
+    return this.gatewayService.submitFeedback(appSlug, runId, body.rating, body.comment);
   }
 
   private extractMcpContext(headers: Record<string, string | undefined>): McpRequestContext {
