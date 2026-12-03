@@ -14,6 +14,7 @@ export const HttpHeader = {
   REQUEST_ID: "x-request-id",
   CORRELATION_ID: "x-correlation-id",
   WORKSPACE_ID: "x-workspace-id",
+  CONVERSATION_ID: "x-conversation-id",
 } as const;
 
 /** Canonical MIME types and header values. */

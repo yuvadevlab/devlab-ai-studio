@@ -14,6 +14,7 @@ export interface McpRequestContext {
   workspaceId?: string;
   requestId?: string;
   correlationId?: string;
+  conversationId?: string;
 }
 
 export interface McpToolDefinition {
@@ -104,6 +105,7 @@ export class McpClientService {
     if (context.workspaceId) headers[HttpHeader.WORKSPACE_ID] = context.workspaceId;
     if (context.requestId) headers[HttpHeader.REQUEST_ID] = context.requestId;
     if (context.correlationId) headers[HttpHeader.CORRELATION_ID] = context.correlationId;
+    if (context.conversationId) headers[HttpHeader.CONVERSATION_ID] = context.conversationId;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), MCP_TIMEOUT_MS);

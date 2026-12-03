@@ -33,7 +33,7 @@ import {
 } from "@yuva-devlab/agent-protocol";
 import { loadGatewayConfig } from "../../config/gateway-config";
 import { GatewayService } from "./gateway.service";
-import type { McpRequestContext } from "./mcp-client.service";
+import { extractMcpContext } from "./gateway-context.helper";
 import { RunEventStoreService } from "./run-event-store.service";
 
 interface FastifyRawReply {
@@ -95,7 +95,7 @@ export class GatewayController {
       headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
     );
 
-    const mcpContext = this.extractMcpContext(headers);
+    const mcpContext = extractMcpContext(headers, parsed.data.conversationId);
     reply.raw.writeHead(
       SSE_HTTP_STATUS_OK,
       buildSseHeaders(headers.origin, this.allowedCorsOrigins),
@@ -129,7 +129,7 @@ export class GatewayController {
 
     return this.gatewayService.startBackgroundRun(
       { ...parsed.data, appSlug },
-      this.extractMcpContext(headers),
+      extractMcpContext(headers, parsed.data.conversationId),
     );
   }
 
@@ -266,17 +266,5 @@ export class GatewayController {
       throw new BadRequestException("rating must be UP or DOWN");
     }
     return this.gatewayService.submitFeedback(appSlug, runId, body.rating, body.comment);
-  }
-
-  private extractMcpContext(headers: Record<string, string | undefined>): McpRequestContext {
-    return {
-      authorization:
-        headers["x-user-authorization"] ??
-        headers[HttpHeader.AUTHORIZATION.toLowerCase()] ??
-        headers[HttpHeader.AUTHORIZATION],
-      workspaceId: headers[HttpHeader.WORKSPACE_ID],
-      requestId: headers[HttpHeader.REQUEST_ID],
-      correlationId: headers[HttpHeader.CORRELATION_ID],
-    };
   }
 }
