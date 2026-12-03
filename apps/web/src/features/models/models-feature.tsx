@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Boxes,
   Button,
+  ConfirmDialog,
   EmptyState,
   LoadingState,
   Plus,
@@ -15,6 +16,7 @@ import {
   StudioSelectField,
   toast,
 } from "@devlab-ai-studio/ui";
+import { CATALOG_BOUNDS } from "@devlab-ai-studio/shared-types";
 import { StudioQueryKey, StudioWebDefaults, StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import {
@@ -48,6 +50,7 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
   const [costIn, setCostIn] = useState("0");
   const [costOut, setCostOut] = useState("0");
   const [isDeprecated, setIsDeprecated] = useState(false);
+  const [confirmModel, setConfirmModel] = useState<{ id: string; name: string } | null>(null);
 
   const { data: providers = [] } = useQuery({
     queryKey: [StudioQueryKey.PROVIDERS],
@@ -83,10 +86,13 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteModel(id),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      setConfirmModel(null);
       void queryClient.invalidateQueries({ queryKey: [StudioQueryKey.MODELS] });
       void queryClient.invalidateQueries({ queryKey: [StudioQueryKey.PROVIDERS] });
-      toast.success(STUDIO_WEB_COPY.MODELS.MODEL_DELETED);
+      toast.success(
+        res.archived ? STUDIO_WEB_COPY.MODELS.MODEL_ARCHIVED : STUDIO_WEB_COPY.MODELS.MODEL_DELETED,
+      );
     },
     onError: (err: Error) => notifyStudioError(err),
   });
@@ -101,8 +107,20 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
     setModelId(model?.modelId ?? "");
     setDisplayName(model?.displayName ?? "");
     setContextWindow(String(model?.contextWindow ?? StudioWebDefaults.DEFAULT_MODEL_CONTEXT));
-    setCostIn(String(model?.inputCostPer1M ?? 0));
-    setCostOut(String(model?.outputCostPer1M ?? 0));
+    setCostIn(
+      String(
+        model?.inputCostPer1M && Number(model.inputCostPer1M) > 0
+          ? model.inputCostPer1M
+          : CATALOG_BOUNDS.DEFAULT_INPUT_COST_PER_1M,
+      ),
+    );
+    setCostOut(
+      String(
+        model?.outputCostPer1M && Number(model.outputCostPer1M) > 0
+          ? model.outputCostPer1M
+          : CATALOG_BOUNDS.DEFAULT_OUTPUT_COST_PER_1M,
+      ),
+    );
     setIsDeprecated(model?.isDeprecated ?? false);
     setDrawerOpen(true);
   };
@@ -199,7 +217,10 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
             models={filteredModels}
             deleting={deleteMutation.isPending}
             onEdit={openDrawer}
-            onDelete={(id) => deleteMutation.mutate(id)}
+            onDelete={(id) => {
+              const found = models.find((m) => m.id === id);
+              setConfirmModel({ id, name: found?.displayName ?? id });
+            }}
           />
         )}
       </StudioPanel>
@@ -225,6 +246,21 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
         onDeprecatedChange={setIsDeprecated}
         onClose={() => setDrawerOpen(false)}
         onSubmit={handleSubmit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmModel)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmModel(null);
+        }}
+        title={STUDIO_WEB_COPY.MODELS.CONFIRM_DELETE_TITLE(confirmModel?.name ?? "")}
+        description={STUDIO_WEB_COPY.MODELS.CONFIRM_DELETE_DESC}
+        confirmText={STUDIO_WEB_COPY.MODELS.CONFIRM_DELETE_CTA}
+        cancelText={STUDIO_WEB_COPY.COMMON.CANCEL}
+        destructive
+        onConfirm={() => {
+          if (confirmModel) deleteMutation.mutate(confirmModel.id);
+        }}
       />
     </div>
   );

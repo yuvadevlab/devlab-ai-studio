@@ -5,7 +5,7 @@
  */
 
 import { SERVER_DEFAULTS } from "@devlab-ai-studio/shared-types";
-import { AuthQueryParamKey } from "./auth.constants";
+import { AuthErrorCode, AuthPrompt, AuthQueryParamKey } from "./auth.constants";
 
 /** Canonical Next.js App Router paths in Studio Web. */
 export const StudioWebRoute = {
@@ -49,21 +49,24 @@ export const StudioWebDefaults = {
   DEFAULT_PROFILE_SLUG: "default-agent",
   DEFAULT_MONTHLY_BUDGET_USD: 500,
   PORTAL_APP_ID: "ai-studio",
-  PORTAL_WEB_URL: process.env.NEXT_PUBLIC_DEVLAB_PORTAL_URL || "http://localhost:3000",
+  PORTAL_WEB_URL:
+    process.env.NEXT_PUBLIC_DEVLAB_PORTAL_WEB_URL ||
+    process.env.NEXT_PUBLIC_DEVLAB_PORTAL_URL ||
+    "http://localhost:3000",
   PORTAL_API_URL: process.env.NEXT_PUBLIC_DEVLAB_PORTAL_API_URL || "http://localhost:4000",
 } as const;
 
 /** Builds a DevLab Portal SSO login URL using centralized query parameter enums. */
 export function buildPortalLoginUrl(params: {
   redirectUrl: string;
-  error?: string;
-  prompt?: string;
+  error?: AuthErrorCode;
+  prompt?: AuthPrompt;
 }): string {
   const base = StudioWebDefaults.PORTAL_WEB_URL.replace(/\/+$/, "");
   const url = new URL(`${base}/login`);
   url.searchParams.set(AuthQueryParamKey.APP, StudioWebDefaults.PORTAL_APP_ID);
   url.searchParams.set(AuthQueryParamKey.REDIRECT, params.redirectUrl);
-  if (params.error) url.searchParams.set("error", params.error);
-  if (params.prompt) url.searchParams.set("prompt", params.prompt);
+  if (params.error) url.searchParams.set(AuthQueryParamKey.ERROR, params.error);
+  if (params.prompt) url.searchParams.set(AuthQueryParamKey.PROMPT, params.prompt);
   return url.toString();
 }

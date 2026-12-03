@@ -13,6 +13,7 @@ export const HttpHeader = {
   ACCEL_BUFFERING: "X-Accel-Buffering",
   REQUEST_ID: "x-request-id",
   CORRELATION_ID: "x-correlation-id",
+  WORKSPACE_ID: "x-workspace-id",
 } as const;
 
 /** Canonical MIME types and header values. */

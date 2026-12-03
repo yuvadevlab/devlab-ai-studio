@@ -4,6 +4,7 @@ import { useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
+  ConfirmDialog,
   EmptyState,
   LoadingState,
   Plus,
@@ -39,6 +40,7 @@ export function ProvidersFeature() {
   const [baseUrl, setBaseUrl] = useState<string>(StudioWebDefaults.DEFAULT_BASE_URL);
   const [apiKey, setApiKey] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null);
 
   const { data: providers = [], isLoading } = useQuery({
     queryKey: [StudioQueryKey.PROVIDERS],
@@ -76,9 +78,15 @@ export function ProvidersFeature() {
 
   const deleteMutation = useMutation({
     mutationFn: (providerSlug: string) => deleteProvider(providerSlug),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      setConfirmDeleteSlug(null);
       void queryClient.invalidateQueries({ queryKey: [StudioQueryKey.PROVIDERS] });
-      toast.success(STUDIO_WEB_COPY.PROVIDERS.PROVIDER_DELETED);
+      void queryClient.invalidateQueries({ queryKey: [StudioQueryKey.MODELS] });
+      toast.success(
+        res.archived
+          ? STUDIO_WEB_COPY.PROVIDERS.PROVIDER_ARCHIVED
+          : STUDIO_WEB_COPY.PROVIDERS.PROVIDER_DELETED,
+      );
     },
     onError: (err: Error) => notifyStudioError(err),
   });
@@ -158,7 +166,7 @@ export function ProvidersFeature() {
             modelCounts={modelCounts}
             pending={deleteMutation.isPending}
             onEdit={openDrawer}
-            onDelete={(providerSlug) => deleteMutation.mutate(providerSlug)}
+            onDelete={(providerSlug) => setConfirmDeleteSlug(providerSlug)}
           />
         )}
       </StudioPanel>
@@ -179,6 +187,21 @@ export function ProvidersFeature() {
         onActiveChange={setIsActive}
         onClose={() => setDrawerOpen(false)}
         onSubmit={handleSubmit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteSlug)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteSlug(null);
+        }}
+        title={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_TITLE(confirmDeleteSlug ?? "")}
+        description={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_DESC}
+        confirmText={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_CTA}
+        cancelText={STUDIO_WEB_COPY.COMMON.CANCEL}
+        destructive
+        onConfirm={() => {
+          if (confirmDeleteSlug) deleteMutation.mutate(confirmDeleteSlug);
+        }}
       />
     </div>
   );

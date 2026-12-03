@@ -12,6 +12,7 @@
 @import "@yuva-devlab/ui/utilities.css";
 @import "@yuva-devlab/ui/themes/ai-studio.css";
 
+@import "@yuva-devlab/ui/components/alert-dialog/alert-dialog.css";
 @import "@yuva-devlab/ui/components/badge/badge.css";
 @import "@yuva-devlab/ui/components/button/button.css";
 @import "@yuva-devlab/ui/components/card/card.css";

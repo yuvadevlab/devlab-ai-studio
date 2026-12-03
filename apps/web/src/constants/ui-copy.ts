@@ -120,6 +120,11 @@ export const STUDIO_WEB_COPY = {
     EMPTY_DESC: "Add a provider to make models available to your apps.",
     PROVIDER_SAVED: "Provider saved",
     PROVIDER_DELETED: "Provider removed",
+    PROVIDER_ARCHIVED: "Provider archived — API key wiped; historical runs preserved",
+    CONFIRM_DELETE_TITLE: (slug: string) => `Remove provider "${slug}"?`,
+    CONFIRM_DELETE_DESC:
+      "This affects all registered models under this provider. If historical runs or older profile versions exist, the provider will be archived and its API key permanently wiped; otherwise it will be permanently deleted.",
+    CONFIRM_DELETE_CTA: "Confirm & remove",
   },
   MODELS: {
     EYEBROW: "CONTROL PLANE / CATALOG",
@@ -129,7 +134,8 @@ export const STUDIO_WEB_COPY = {
     DRAWER_EYEBROW: "MODEL CATALOG",
     ADD_TITLE: "Register model",
     EDIT_TITLE: "Update model",
-    FORM_NOTE: "Register a model under an active provider and configure per-1M token pricing.",
+    FORM_NOTE:
+      "Register a model under an active provider and configure platform token billing rates (even for free upstream models).",
     SEARCH_PLACEHOLDER: "Search models...",
     ALL_PROVIDERS: "All providers",
     FIELD_PROVIDER: "Provider",
@@ -138,6 +144,7 @@ export const STUDIO_WEB_COPY = {
     FIELD_CONTEXT_WINDOW: "Context window",
     FIELD_COST_IN: "Input cost / 1M ($)",
     FIELD_COST_OUT: "Output cost / 1M ($)",
+    FIELD_COST_HINT: "min $0.01 / 1M",
     FIELD_DEPRECATED: "Deprecated",
     FIELD_DEPRECATED_HINT: "Mark this model as deprecated for new profiles",
     SAVE_MODEL: "Save model",
@@ -154,6 +161,11 @@ export const STUDIO_WEB_COPY = {
     EMPTY_DESC: "Add a provider first, then register models for your AI profiles.",
     MODEL_SAVED: "Model saved",
     MODEL_DELETED: "Model removed",
+    MODEL_ARCHIVED: "Model archived — historical runs and old versions preserved",
+    CONFIRM_DELETE_TITLE: (name: string) => `Remove model "${name}"?`,
+    CONFIRM_DELETE_DESC:
+      "This model will no longer be available for new profiles or routing. If historical runs or older profile versions reference it, it will be archived to preserve audit history; otherwise it will be permanently deleted.",
+    CONFIRM_DELETE_CTA: "Confirm & remove",
   },
   APPS: {
     EYEBROW: "CONTROL PLANE / CLIENTS",
@@ -189,6 +201,14 @@ export const STUDIO_WEB_COPY = {
     APP_UPDATED: "Consumer app updated",
     APP_DELETED: "Consumer app removed",
     KEY_ROTATED: "New gateway key issued",
+    CONFIRM_DELETE_TITLE: (slug: string) => `Delete app "${slug}"?`,
+    CONFIRM_DELETE_DESC:
+      "This permanently deletes the consumer app, its AI profiles, and its gateway credentials. Connected applications using this app key will immediately lose access.",
+    CONFIRM_DELETE_CTA: "Confirm & delete",
+    CONFIRM_ROTATE_TITLE: (slug: string) => `Rotate gateway key for "${slug}"?`,
+    CONFIRM_ROTATE_DESC:
+      "Generating a new gateway key immediately invalidates the current key. Any running consumer application must be updated with the new secret.",
+    CONFIRM_ROTATE_CTA: "Rotate key",
     EMPTY_TITLE: "No apps registered",
     EMPTY_DESC: "Register an app to start managing access and budgets.",
   },

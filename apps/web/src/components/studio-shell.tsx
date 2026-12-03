@@ -22,10 +22,11 @@ import {
   Terminal,
   useTheme,
 } from "@devlab-ai-studio/ui";
-import { StudioQueryKey, StudioWebRoute } from "@/constants/routes.constants";
+import { AuthPrompt } from "@/constants/auth.constants";
+import { buildPortalLoginUrl, StudioQueryKey, StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
-import { fetchAnalyticsSummary, fetchApps } from "@/lib/studio-api";
+import { fetchAnalyticsSummary, fetchApps, purgePortalSession } from "@/lib/studio-api";
 
 const NAV_ITEMS = [
   { href: StudioWebRoute.OVERVIEW, label: STUDIO_WEB_COPY.NAV.OVERVIEW, icon: LayoutDashboard },
@@ -80,6 +81,16 @@ export function StudioShell({ children }: { children: ReactNode }) {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
+
+  const handleSignOut = () => {
+    logout();
+    purgePortalSession();
+    const returnUrl = typeof window !== "undefined" ? window.location.origin : StudioWebRoute.HOME;
+    window.location.href = buildPortalLoginUrl({
+      redirectUrl: returnUrl,
+      prompt: AuthPrompt.LOGIN,
+    });
+  };
 
   return (
     <div className="studio-layout">
@@ -162,7 +173,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
               variant="ghost"
               size="icon"
               aria-label={STUDIO_WEB_COPY.BRAND.SIGN_OUT_LABEL}
-              onClick={logout}
+              onClick={handleSignOut}
             >
               <LogOut size={15} />
             </Button>

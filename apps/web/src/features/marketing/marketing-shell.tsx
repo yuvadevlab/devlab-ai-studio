@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowUpRight, Button, Hexagon } from "@devlab-ai-studio/ui";
+import { Hexagon } from "@devlab-ai-studio/ui";
 import { STUDIO_MARKETING_COPY } from "@/constants/marketing-copy";
 import { StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
+import { OpenConsoleButton } from "./open-console-button";
 
 const MARKETING_NAV_ITEMS = [
   { href: "/features", label: STUDIO_MARKETING_COPY.NAV.FEATURES },
@@ -57,11 +58,11 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          <Link href={StudioWebRoute.OVERVIEW}>
-            <Button size="sm">
-              {STUDIO_MARKETING_COPY.NAV.OPEN_CONSOLE} <ArrowUpRight size={14} />
-            </Button>
-          </Link>
+          <OpenConsoleButton
+            size="sm"
+            label={STUDIO_MARKETING_COPY.NAV.OPEN_CONSOLE}
+            arrowSize={14}
+          />
         </div>
       </header>
 

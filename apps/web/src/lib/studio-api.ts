@@ -9,20 +9,20 @@ import {
   HttpHeader,
   HttpHeaderValue,
   HttpMethod,
-  LlmRole,
   StudioApiRoute,
-  type GatewayStreamEvent,
 } from "@devlab-ai-studio/shared-types";
 import type {
   CreateConsumerAppInput,
   CreateProfileVersionInput,
   UpdateConsumerAppInput,
+  UpdateProfileVersionInput,
   UpdateProviderInput,
   UpsertModelInput,
   UpsertProviderInput,
 } from "@devlab-ai-studio/validation";
-import { AuthStorageKey } from "@yuva-devlab/auth-client";
-import { StudioWebDefaults } from "@/constants/routes.constants";
+import { AuthErrorCode, AuthPrompt } from "@/constants/auth.constants";
+import { buildPortalLoginUrl, StudioWebDefaults } from "@/constants/routes.constants";
+import { purgePortalSession, readPortalToken } from "./portal-session";
 import { extractResponseError } from "./studio-error";
 import type {
   ApiEnvelope,
@@ -44,29 +44,17 @@ export type {
   StudioProfileVersion,
   StudioProvider,
   StudioRunAttempt,
+  StudioStarterPrompt,
 } from "./studio-api.types";
+
+export { purgePortalSession } from "./portal-session";
+export { streamGatewayRun } from "./studio-gateway";
 
 function getApiBaseUrl(): string {
   return process.env.NEXT_PUBLIC_STUDIO_API_URL || StudioWebDefaults.API_URL;
 }
 
-function getGatewayBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_STUDIO_GATEWAY_URL || StudioWebDefaults.GATEWAY_URL;
-}
-
-function readPortalToken(): string | null {
-  if (typeof window === "undefined") return null;
-  const fromStorage =
-    window.localStorage.getItem(AuthStorageKey.TOKEN) ||
-    window.localStorage.getItem(AuthStorageKey.ACCESS_TOKEN_LEGACY);
-  if (fromStorage) return fromStorage;
-  const match = document.cookie.match(
-    new RegExp(
-      `(?:^|;\\s*)(?:${AuthStorageKey.TOKEN}|${AuthStorageKey.ACCESS_TOKEN_LEGACY})=([^;]+)`,
-    ),
-  );
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
-}
+let isRedirectingToLogin = false;
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const token = readPortalToken();
@@ -80,6 +68,16 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined" && !isRedirectingToLogin) {
+      isRedirectingToLogin = true;
+      purgePortalSession();
+      const loginUrl = buildPortalLoginUrl({
+        redirectUrl: window.location.href,
+        error: AuthErrorCode.SESSION_EXPIRED,
+        prompt: AuthPrompt.LOGIN,
+      });
+      window.location.href = loginUrl;
+    }
     throw await extractResponseError(response);
   }
 
@@ -107,8 +105,10 @@ export function updateProvider(slug: string, input: UpdateProviderInput): Promis
   );
 }
 
-export function deleteProvider(slug: string): Promise<{ id: string; slug: string; name: string }> {
-  return requestJson<{ id: string; slug: string; name: string }>(
+export function deleteProvider(
+  slug: string,
+): Promise<{ id: string; slug: string; name: string; archived?: boolean }> {
+  return requestJson<{ id: string; slug: string; name: string; archived?: boolean }>(
     buildStudioApiUrl(getApiBaseUrl(), StudioApiRoute.PROVIDERS, slug),
     { method: HttpMethod.DELETE },
   );
@@ -129,8 +129,8 @@ export function upsertModel(input: UpsertModelInput): Promise<StudioModel> {
 
 export function deleteModel(
   id: string,
-): Promise<{ id: string; modelId: string; displayName: string }> {
-  return requestJson<{ id: string; modelId: string; displayName: string }>(
+): Promise<{ id: string; modelId: string; displayName: string; archived?: boolean }> {
+  return requestJson<{ id: string; modelId: string; displayName: string; archived?: boolean }>(
     buildStudioApiUrl(
       getApiBaseUrl(),
       StudioApiRoute.PROVIDERS,
@@ -184,10 +184,30 @@ export function fetchProfiles(appSlug: string): Promise<StudioProfile[]> {
 export function createProfileVersion(
   appSlug: string,
   input: CreateProfileVersionInput,
-): Promise<StudioProfileVersion> {
-  return requestJson<StudioProfileVersion>(
+): Promise<{ profileId: string; version: StudioProfileVersion }> {
+  return requestJson<{ profileId: string; version: StudioProfileVersion }>(
     buildStudioApiUrl(getApiBaseUrl(), StudioApiRoute.APPS, appSlug, StudioApiRoute.PROFILES),
     { method: HttpMethod.POST, body: JSON.stringify(input) },
+  );
+}
+
+export function updateProfileVersion(
+  appSlug: string,
+  profileSlug: string,
+  versionId: string,
+  input: UpdateProfileVersionInput,
+): Promise<{ profileId: string; version: StudioProfileVersion }> {
+  return requestJson<{ profileId: string; version: StudioProfileVersion }>(
+    buildStudioApiUrl(
+      getApiBaseUrl(),
+      StudioApiRoute.APPS,
+      appSlug,
+      StudioApiRoute.PROFILES,
+      profileSlug,
+      StudioApiRoute.PROFILE_VERSIONS,
+      versionId,
+    ),
+    { method: HttpMethod.PATCH, body: JSON.stringify(input) },
   );
 }
 
@@ -231,53 +251,4 @@ export function fetchRecentRuns(appSlug: string): Promise<StudioAgentRun[]> {
       StudioApiRoute.ANALYTICS_RUNS,
     ),
   );
-}
-
-export async function streamGatewayRun(
-  params: { appKey: string; appSlug?: string; profileSlug: string; prompt: string },
-  onEvent: (event: GatewayStreamEvent) => void,
-): Promise<void> {
-  const url = buildStudioApiUrl(
-    getGatewayBaseUrl(),
-    StudioApiRoute.GATEWAY,
-    StudioApiRoute.GATEWAY_RUNS,
-    StudioApiRoute.STREAM,
-  );
-  const response = await fetch(url, {
-    method: HttpMethod.POST,
-    headers: {
-      [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.APPLICATION_JSON,
-      [HttpHeader.AUTHORIZATION]: `${HttpHeaderValue.BEARER_PREFIX}${params.appKey}`,
-    },
-    body: JSON.stringify({
-      ...(params.appSlug ? { appSlug: params.appSlug } : {}),
-      profileSlug: params.profileSlug,
-      prompt: params.prompt,
-      messages: [{ role: LlmRole.USER, content: params.prompt }],
-    }),
-  });
-
-  if (!response.ok || !response.body) {
-    throw await extractResponseError(response);
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const payload = trimmed.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
-      onEvent(JSON.parse(payload) as GatewayStreamEvent);
-    }
-  }
 }

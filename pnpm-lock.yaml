@@ -303,8 +303,8 @@ importers:
         specifier: ^0.3.0
         version: 0.3.0
       '@yuva-devlab/agent-protocol':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: file:../../../devlab-shared/packages/agent-protocol
+        version: file:../devlab-shared/packages/agent-protocol
       '@yuva-devlab/ai-client':
         specifier: ^0.4.0
         version: 0.4.0
@@ -2665,6 +2665,9 @@ packages:
 
   '@yuva-devlab/agent-protocol@0.2.0':
     resolution: {integrity: sha512-xjlp1LrXaiqv+ONI/btI0MNz8s7+epcVAj0DorAude58awJnkqv2LxycoXgvNo0HLORTCDwfbbxc0OWiE0Pt7g==}
+
+  '@yuva-devlab/agent-protocol@file:../devlab-shared/packages/agent-protocol':
+    resolution: {directory: ../devlab-shared/packages/agent-protocol, type: directory}
 
   '@yuva-devlab/ai-client@0.4.0':
     resolution: {integrity: sha512-qkIULwogddErigi8VKDh7xNBGa6xHKiweMdo4LJ8b0r92VOV0OBXzh7LBoZEfhLPmHI+Tl9xoLVB2iuEfJmrHQ==}
@@ -7592,6 +7595,8 @@ snapshots:
       zod: 3.25.76
 
   '@yuva-devlab/agent-protocol@0.2.0': {}
+
+  '@yuva-devlab/agent-protocol@file:../devlab-shared/packages/agent-protocol': {}
 
   '@yuva-devlab/ai-client@0.4.0':
     dependencies:

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Button } from "@devlab-ai-studio/ui";
+import { Button } from "@devlab-ai-studio/ui";
 import { STUDIO_MARKETING_COPY, type MarketingPageSpec } from "@/constants/marketing-copy";
 import { StudioWebRoute } from "@/constants/routes.constants";
+import { OpenConsoleButton } from "./open-console-button";
 
 /** Shared public SEO capability/legal page view. */
 export function MarketingCapabilityPage({ page }: { page: MarketingPageSpec }) {
@@ -14,11 +15,7 @@ export function MarketingCapabilityPage({ page }: { page: MarketingPageSpec }) {
         <h1>{page.title}</h1>
         <p>{page.description}</p>
         <div className="studio-mkt-cta-row">
-          <Link href={StudioWebRoute.OVERVIEW}>
-            <Button>
-              {STUDIO_MARKETING_COPY.NAV.OPEN_CONSOLE} <ArrowUpRight size={15} />
-            </Button>
-          </Link>
+          <OpenConsoleButton label={STUDIO_MARKETING_COPY.NAV.OPEN_CONSOLE} arrowSize={15} />
           <Link href={StudioWebRoute.HOME}>
             <Button variant="outline">{STUDIO_MARKETING_COPY.NAV.BACK_HOME}</Button>
           </Link>
