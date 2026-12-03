@@ -33,7 +33,7 @@ import {
 } from "@yuva-devlab/agent-protocol";
 import { loadGatewayConfig } from "../../config/gateway-config";
 import { GatewayService } from "./gateway.service";
-import { extractMcpContext } from "./gateway-context.helper";
+import { extractMcpContext, readHeader } from "./gateway-context.helper";
 import { RunEventStoreService } from "./run-event-store.service";
 
 interface FastifyRawReply {
@@ -90,10 +90,7 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    await this.gatewayService.verifyAppKey(
-      appSlug,
-      headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
-    );
+    await this.gatewayService.verifyAppKey(appSlug, readHeader(headers, HttpHeader.AUTHORIZATION));
 
     const mcpContext = extractMcpContext(headers, parsed.data.conversationId);
     reply.raw.writeHead(
@@ -122,10 +119,7 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    await this.gatewayService.verifyAppKey(
-      appSlug,
-      headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
-    );
+    await this.gatewayService.verifyAppKey(appSlug, readHeader(headers, HttpHeader.AUTHORIZATION));
 
     return this.gatewayService.startBackgroundRun(
       { ...parsed.data, appSlug },

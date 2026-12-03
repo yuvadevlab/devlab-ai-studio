@@ -6,18 +6,22 @@
 import { HttpHeader } from "@devlab-ai-studio/shared-types";
 import type { McpRequestContext } from "./mcp-client.service";
 
+export function readHeader(
+  headers: Record<string, string | undefined>,
+  name: string,
+): string | undefined {
+  return headers[name.toLowerCase()];
+}
+
 export function extractMcpContext(
   headers: Record<string, string | undefined>,
   conversationId?: string,
 ): McpRequestContext {
   return {
-    authorization:
-      headers["x-user-authorization"] ??
-      headers[HttpHeader.AUTHORIZATION.toLowerCase()] ??
-      headers[HttpHeader.AUTHORIZATION],
-    workspaceId: headers[HttpHeader.WORKSPACE_ID],
-    requestId: headers[HttpHeader.REQUEST_ID],
-    correlationId: headers[HttpHeader.CORRELATION_ID],
-    conversationId: conversationId ?? headers[HttpHeader.CONVERSATION_ID],
+    authorization: readHeader(headers, HttpHeader.AUTHORIZATION),
+    workspaceId: readHeader(headers, HttpHeader.WORKSPACE_ID),
+    requestId: readHeader(headers, HttpHeader.REQUEST_ID),
+    correlationId: readHeader(headers, HttpHeader.CORRELATION_ID),
+    conversationId: conversationId ?? readHeader(headers, HttpHeader.CONVERSATION_ID),
   };
 }
