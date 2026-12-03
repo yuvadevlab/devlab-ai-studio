@@ -8,6 +8,8 @@ datasource db {
 
 enum RunOutcomeStatus {
   RUNNING
+  PAUSED
+  AWAITING_APPROVAL
   SUCCESS
   FAILED
   RECOVERED
@@ -34,6 +36,7 @@ model Provider {
   encryptedApiKey String?        @map("encrypted_api_key")
   keyMask         String?        @map("key_mask")
   isActive        Boolean        @default(true) @map("is_active")
+  archivedAt      DateTime?      @map("archived_at")
   createdAt       DateTime       @default(now()) @map("created_at")
   updatedAt       DateTime       @updatedAt @map("updated_at")
   models          ModelCatalog[]
@@ -53,10 +56,13 @@ model ModelCatalog {
   outputCostPer1M Decimal           @default(0) @map("output_cost_per_1m") @db.Decimal(12, 6)
   isActive       Boolean            @default(true) @map("is_active")
   isDeprecated   Boolean            @default(false) @map("is_deprecated")
+  archivedAt     DateTime?          @map("archived_at")
   createdAt      DateTime           @default(now()) @map("created_at")
   updatedAt      DateTime           @updatedAt @map("updated_at")
   provider       Provider           @relation(fields: [providerId], references: [id], onDelete: Cascade)
   primaryIn      AiProfileVersion[] @relation("PrimaryModel")
+  fastIn         AiProfileVersion[] @relation("FastModel")
+  qualityIn      AiProfileVersion[] @relation("QualityModel")
   attempts       LlmAttempt[]
 
   @@unique([providerId, modelId])
@@ -102,7 +108,10 @@ model AiProfileVersion {
   profileId             String       @map("profile_id")
   version               Int
   primaryModelId        String       @map("primary_model_id")
+  fastModelId           String?      @map("fast_model_id")
+  qualityModelId        String?      @map("quality_model_id")
   fallbackModelIds      String[]     @default([]) @map("fallback_model_ids")
+  starterPrompts        Json         @default("[]") @map("starter_prompts")
   creativityPreset      String       @default("analytical") @map("creativity_preset")
   temperature           Float        @default(0.1)
   maxTurns              Int          @default(8) @map("max_turns")
@@ -113,6 +122,8 @@ model AiProfileVersion {
   createdAt             DateTime     @default(now()) @map("created_at")
   profile               AiProfile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
   primaryModel          ModelCatalog @relation("PrimaryModel", fields: [primaryModelId], references: [id])
+  fastModel             ModelCatalog? @relation("FastModel", fields: [fastModelId], references: [id])
+  qualityModel          ModelCatalog? @relation("QualityModel", fields: [qualityModelId], references: [id])
 
   @@unique([profileId, version])
   @@map("ai_profile_versions")
@@ -159,7 +170,10 @@ model AgentRun {
   durationMs      Int              @default(0) @map("duration_ms")
   tokensIn        Int              @default(0) @map("tokens_in")
   tokensOut       Int              @default(0) @map("tokens_out")
+  cachedTokens    Int              @default(0) @map("cached_tokens")
   reasoningTokens Int              @default(0) @map("reasoning_tokens")
+  ttftMs          Int?             @map("ttft_ms")
+  lastSeq         Int              @default(0) @map("last_seq")
   totalCostUsd    Decimal          @default(0) @map("total_cost_usd") @db.Decimal(12, 6)
   errorCode       String?          @map("error_code")
   createdAt       DateTime         @default(now()) @map("created_at")
@@ -169,6 +183,8 @@ model AgentRun {
   conversation    Conversation?    @relation(fields: [conversationId], references: [id])
   attempts        LlmAttempt[]
   toolExecutions  ToolExecution[]
+  events          AgentRunEvent[]
+  actions         AgentRunAction[]
   feedbacks       RunFeedback[]
 
   @@index([appId, createdAt])
@@ -192,8 +208,8 @@ model LlmAttempt {
   costUsd      Decimal       @default(0) @map("cost_usd") @db.Decimal(12, 6)
   createdAt    DateTime      @default(now()) @map("created_at")
   run          AgentRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
-  provider     Provider      @relation(fields: [providerId], references: [id])
-  model        ModelCatalog  @relation(fields: [modelId], references: [id])
+  provider     Provider      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  model        ModelCatalog  @relation(fields: [modelId], references: [id], onDelete: Cascade)
 
   @@index([runId])
   @@map("llm_attempts")
@@ -224,4 +240,36 @@ model RunFeedback {
 
   @@index([runId])
   @@map("run_feedback")
+}
+
+model AgentRunEvent {
+  id        String   @id @default(uuid())
+  runId     String   @map("run_id")
+  seq       Int
+  eventType String   @map("event_type")
+  payload   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+  run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, seq])
+  @@index([runId, seq])
+  @@map("agent_run_events")
+}
+
+model AgentRunAction {
+  id              String    @id @default(uuid())
+  runId           String    @map("run_id")
+  toolName        String    @map("tool_name")
+  version         Int       @default(1)
+  paramsJson      Json      @default("{}") @map("params_json")
+  status          String    @default("pending")
+  riskLevel       String    @default("medium") @map("risk_level")
+  reason          String?
+  expectedOutcome String?   @map("expected_outcome")
+  resolvedAt      DateTime? @map("resolved_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  run             AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("agent_run_actions")
 }

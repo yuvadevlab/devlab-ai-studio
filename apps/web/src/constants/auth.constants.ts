@@ -9,6 +9,16 @@ export enum AuthQueryParamKey {
   APP = "app",
   TOKEN = "token",
   ACCESS_TOKEN = "access_token",
+  ERROR = "error",
+  PROMPT = "prompt",
+}
+
+export enum AuthErrorCode {
+  SESSION_EXPIRED = "session_expired",
+}
+
+export enum AuthPrompt {
+  LOGIN = "login",
 }
 
 export enum AuthStorageKey {

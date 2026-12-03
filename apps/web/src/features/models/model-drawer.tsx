@@ -1,6 +1,7 @@
 "use client";
 
 import type { SyntheticEvent } from "react";
+import { CATALOG_BOUNDS } from "@devlab-ai-studio/shared-types";
 import {
   Button,
   Check,
@@ -93,20 +94,30 @@ export function ModelFormDrawer(props: ModelFormDrawerProps) {
             onChange={(event) => props.onContextWindowChange(event.target.value)}
           />
         </StudioFormField>
-        <StudioFormField label={STUDIO_WEB_COPY.MODELS.FIELD_COST_IN}>
+        <StudioFormField
+          label={STUDIO_WEB_COPY.MODELS.FIELD_COST_IN}
+          hint={STUDIO_WEB_COPY.MODELS.FIELD_COST_HINT}
+        >
           <Input
             className="studio-mono"
             type="number"
+            min={CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M}
             step="0.0001"
+            required
             value={props.costIn}
             onChange={(event) => props.onCostInChange(event.target.value)}
           />
         </StudioFormField>
-        <StudioFormField label={STUDIO_WEB_COPY.MODELS.FIELD_COST_OUT}>
+        <StudioFormField
+          label={STUDIO_WEB_COPY.MODELS.FIELD_COST_OUT}
+          hint={STUDIO_WEB_COPY.MODELS.FIELD_COST_HINT}
+        >
           <Input
             className="studio-mono"
             type="number"
+            min={CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M}
             step="0.0001"
+            required
             value={props.costOut}
             onChange={(event) => props.onCostOutChange(event.target.value)}
           />

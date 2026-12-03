@@ -4,6 +4,7 @@ import { useMemo, useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
+  ConfirmDialog,
   LoadingState,
   Plus,
   SearchInput,
@@ -42,6 +43,10 @@ export function AppsFeature() {
   const [endpoint, setEndpoint] = useState("");
   const [budget, setBudget] = useState(String(StudioWebDefaults.DEFAULT_MONTHLY_BUDGET_USD));
   const [isActive, setIsActive] = useState(true);
+  const [confirmAction, setConfirmAction] = useState<{
+    kind: "delete" | "rotate";
+    slug: string;
+  } | null>(null);
 
   const { data: apps = [], isLoading } = useQuery({
     queryKey: [StudioQueryKey.APPS],
@@ -85,6 +90,7 @@ export function AppsFeature() {
         isActive,
       }),
     onSuccess: () => {
+      setConfirmAction(null);
       void queryClient.invalidateQueries({ queryKey: [StudioQueryKey.APPS] });
       setDrawerOpen(false);
       toast.success(STUDIO_WEB_COPY.APPS.APP_UPDATED);
@@ -95,6 +101,7 @@ export function AppsFeature() {
   const deleteMutation = useMutation({
     mutationFn: (appSlug: string) => deleteApp(appSlug),
     onSuccess: () => {
+      setConfirmAction(null);
       void queryClient.invalidateQueries({ queryKey: [StudioQueryKey.APPS] });
       toast.success(STUDIO_WEB_COPY.APPS.APP_DELETED);
     },
@@ -104,6 +111,7 @@ export function AppsFeature() {
   const rotateMutation = useMutation({
     mutationFn: (appSlug: string) => rotateAppKey(appSlug),
     onSuccess: (res) => {
+      setConfirmAction(null);
       setIssuedKey(res.appKey);
       void navigator.clipboard?.writeText(res.appKey).catch(() => undefined);
       toast.success(STUDIO_WEB_COPY.APPS.KEY_ROTATED);
@@ -173,8 +181,8 @@ export function AppsFeature() {
             apps={filteredApps}
             onCreate={() => openDrawer()}
             onEdit={openDrawer}
-            onRotateKey={(appSlug) => rotateMutation.mutate(appSlug)}
-            onDelete={(appSlug) => deleteMutation.mutate(appSlug)}
+            onRotateKey={(appSlug) => setConfirmAction({ kind: "rotate", slug: appSlug })}
+            onDelete={(appSlug) => setConfirmAction({ kind: "delete", slug: appSlug })}
           />
         )}
       </StudioPanel>
@@ -197,6 +205,35 @@ export function AppsFeature() {
         onActiveChange={setIsActive}
         onClose={() => setDrawerOpen(false)}
         onSubmit={handleSubmit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        title={
+          confirmAction?.kind === "rotate"
+            ? STUDIO_WEB_COPY.APPS.CONFIRM_ROTATE_TITLE(confirmAction.slug)
+            : STUDIO_WEB_COPY.APPS.CONFIRM_DELETE_TITLE(confirmAction?.slug ?? "")
+        }
+        description={
+          confirmAction?.kind === "rotate"
+            ? STUDIO_WEB_COPY.APPS.CONFIRM_ROTATE_DESC
+            : STUDIO_WEB_COPY.APPS.CONFIRM_DELETE_DESC
+        }
+        confirmText={
+          confirmAction?.kind === "rotate"
+            ? STUDIO_WEB_COPY.APPS.CONFIRM_ROTATE_CTA
+            : STUDIO_WEB_COPY.APPS.CONFIRM_DELETE_CTA
+        }
+        cancelText={STUDIO_WEB_COPY.COMMON.CANCEL}
+        destructive
+        onConfirm={() => {
+          if (!confirmAction) return;
+          if (confirmAction.kind === "rotate") rotateMutation.mutate(confirmAction.slug);
+          else deleteMutation.mutate(confirmAction.slug);
+        }}
       />
     </div>
   );

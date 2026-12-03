@@ -245,8 +245,8 @@ importers:
         specifier: ^7.4.2
         version: 7.4.2(@fastify/static@7.0.4)(@nestjs/common@10.4.22(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)
       '@yuva-devlab/agent-core':
-        specifier: ^0.2.4
-        version: 0.2.4
+        specifier: ^0.3.2
+        version: 0.3.2
       '@yuva-devlab/auth-server':
         specifier: ^1.1.2
         version: 1.1.2
@@ -300,11 +300,11 @@ importers:
         specifier: ^7.4.2
         version: 7.4.2(@fastify/static@7.0.4)(@nestjs/common@10.4.22(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@10.4.22)(reflect-metadata@0.2.2)
       '@yuva-devlab/agent-core':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.3.2
+        version: 0.3.2
       '@yuva-devlab/agent-protocol':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.4.0
+        version: 0.4.0
       '@yuva-devlab/ai-client':
         specifier: ^0.4.0
         version: 0.4.0
@@ -420,8 +420,8 @@ importers:
   packages/shared-types:
     dependencies:
       '@yuva-devlab/agent-protocol':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.4.0
+        version: 0.4.0
     devDependencies:
       tsup:
         specifier: ^8.5.1
@@ -467,8 +467,8 @@ importers:
         specifier: workspace:*
         version: link:../shared-types
       '@yuva-devlab/agent-protocol':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.4.0
+        version: 0.4.0
       '@yuva-devlab/regex':
         specifier: ^0.4.1
         version: 0.4.1
@@ -2657,14 +2657,11 @@ packages:
   '@xtuc/long@4.2.2':
     resolution: {integrity: sha512-NuHqBY1PB/D8xU6s/thBgOAiAP7HOYDQ32+BFZILJ8ivkUkAHQnWfn6WhL79Owj1qmUnoN/YPhktdIoucipkAQ==}
 
-  '@yuva-devlab/agent-core@0.2.4':
-    resolution: {integrity: sha512-mhAATxalmNaYwa1ipYDWQXYgBS5l6Ya0FNLvuEMq7BFWFYHo/wTSkPMJyoG6fAgv9rgU7RJrv6NT4zbZzD7q0w==}
+  '@yuva-devlab/agent-core@0.3.2':
+    resolution: {integrity: sha512-xczqsPmKcJ5mBSIKuJL2Uqvut4QcR+tI7DkvThGcvp8kYGc6NfKnz+zIXXjLsVM5CRpyEZDrey5xJ7leU3arMA==}
 
-  '@yuva-devlab/agent-core@0.3.0':
-    resolution: {integrity: sha512-B+nARn2iZerwlO62CG4Phjg1HSXxGb3M1k9gM6V0U7YVL8YLeE/W4GoVaHaHyfuc8dp2TtffwoB7skS+4h5Xtw==}
-
-  '@yuva-devlab/agent-protocol@0.2.0':
-    resolution: {integrity: sha512-xjlp1LrXaiqv+ONI/btI0MNz8s7+epcVAj0DorAude58awJnkqv2LxycoXgvNo0HLORTCDwfbbxc0OWiE0Pt7g==}
+  '@yuva-devlab/agent-protocol@0.4.0':
+    resolution: {integrity: sha512-UMYNIVUFjt1M7FXwXUdDZKZeKvpND+ctxDUKYPNCvpBgt2hlU204HjlHX8r62rnpq4JCbN/TsPGuuxtz0Z4sTA==}
 
   '@yuva-devlab/ai-client@0.4.0':
     resolution: {integrity: sha512-qkIULwogddErigi8VKDh7xNBGa6xHKiweMdo4LJ8b0r92VOV0OBXzh7LBoZEfhLPmHI+Tl9xoLVB2iuEfJmrHQ==}
@@ -7578,20 +7575,14 @@ snapshots:
 
   '@xtuc/long@4.2.2': {}
 
-  '@yuva-devlab/agent-core@0.2.4':
+  '@yuva-devlab/agent-core@0.3.2':
     dependencies:
+      '@yuva-devlab/agent-protocol': 0.4.0
       '@yuva-devlab/errors': 0.2.0
       '@yuva-devlab/logger': 1.3.3
       zod: 3.25.76
 
-  '@yuva-devlab/agent-core@0.3.0':
-    dependencies:
-      '@yuva-devlab/agent-protocol': 0.2.0
-      '@yuva-devlab/errors': 0.2.0
-      '@yuva-devlab/logger': 1.3.3
-      zod: 3.25.76
-
-  '@yuva-devlab/agent-protocol@0.2.0': {}
+  '@yuva-devlab/agent-protocol@0.4.0': {}
 
   '@yuva-devlab/ai-client@0.4.0':
     dependencies:

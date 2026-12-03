@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Button } from "@devlab-ai-studio/ui";
+import { Button } from "@devlab-ai-studio/ui";
 import { STUDIO_MARKETING_COPY } from "@/constants/marketing-copy";
-import { StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_SITE_CONFIG } from "@/constants/seo.constants";
+import { OpenConsoleButton } from "./open-console-button";
 
 /** Public SEO landing page with structured JSON-LD schema and core platform pillars. */
 export function MarketingHome() {
@@ -50,11 +50,7 @@ export function MarketingHome() {
         <h1>{STUDIO_MARKETING_COPY.HERO.TITLE}</h1>
         <p>{STUDIO_MARKETING_COPY.HERO.SUBTITLE}</p>
         <div className="studio-mkt-cta-row">
-          <Link href={StudioWebRoute.OVERVIEW}>
-            <Button>
-              {STUDIO_MARKETING_COPY.HERO.PRIMARY_CTA} <ArrowUpRight size={15} />
-            </Button>
-          </Link>
+          <OpenConsoleButton label={STUDIO_MARKETING_COPY.HERO.PRIMARY_CTA} arrowSize={15} />
           <Link href="/features">
             <Button variant="outline">{STUDIO_MARKETING_COPY.HERO.SECONDARY_CTA}</Button>
           </Link>

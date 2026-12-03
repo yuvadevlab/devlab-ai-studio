@@ -80,15 +80,26 @@ export interface ResolvedModelTarget {
   apiKey?: string;
   inputCostPer1M: number;
   outputCostPer1M: number;
+  contextWindow: number;
+}
+
+export interface StarterPromptItem {
+  label: string;
+  prompt: string;
+  icon?: string;
 }
 
 /** Canonical resolved profile payload returned by `apps/api` and cached by `apps/gateway`. */
 export interface ResolvedProfileResponse {
   appId: string;
   profileId: string;
+  mcpEndpointUrl?: string | null;
   systemPrompt: string;
+  starterPrompts: StarterPromptItem[];
   policy: AppAiPolicy & { temperature: number };
   primaryModel: ResolvedModelTarget;
+  fastModel?: ResolvedModelTarget;
+  qualityModel?: ResolvedModelTarget;
   fallbackModels: ResolvedModelTarget[];
   fallbackModelIds: string[];
 }

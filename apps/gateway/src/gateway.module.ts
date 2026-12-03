@@ -6,6 +6,9 @@ import { StudioHttpClient } from "./common/http/studio-http.client";
 import { TelemetryPublisherService } from "./common/telemetry/telemetry-publisher.service";
 import { GatewayController } from "./modules/gateway/gateway.controller";
 import { GatewayService } from "./modules/gateway/gateway.service";
+import { GatewayToolRunnerService } from "./modules/gateway/gateway-tool-runner.service";
+import { McpClientService } from "./modules/gateway/mcp-client.service";
+import { RunEventStoreService } from "./modules/gateway/run-event-store.service";
 
 @ApiTags(StudioApiRoute.HEALTH)
 @Controller()
@@ -23,6 +26,14 @@ class GatewayHealthController {
 
 @Module({
   controllers: [GatewayHealthController, GatewayController],
-  providers: [StudioHttpClient, ProfileCacheService, TelemetryPublisherService, GatewayService],
+  providers: [
+    StudioHttpClient,
+    ProfileCacheService,
+    TelemetryPublisherService,
+    McpClientService,
+    RunEventStoreService,
+    GatewayToolRunnerService,
+    GatewayService,
+  ],
 })
 export class GatewayAppModule {}
