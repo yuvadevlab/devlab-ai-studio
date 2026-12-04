@@ -117,5 +117,6 @@ jobs:
             --max-instances 2 \
             --cpu-throttling \
             --concurrency 80 \
+            --startup-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3 \
             --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ env.PORTAL_API }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ env.CORS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
             --quiet
