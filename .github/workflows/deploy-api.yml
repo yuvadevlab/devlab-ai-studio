@@ -40,72 +40,115 @@ jobs:
       node-version: "24"
       run-tests: true
 
-  resolve-config:
-    name: ⚙️ Resolve Environment
+  deploy:
+    name: 🚢 Deploy Studio API & Gateway
     needs: [validate]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!contains(github.event.head_commit.message, 'sync/main-to-dev') &&
+       !contains(github.event.head_commit.message, 'reverse merge') &&
+       !contains(github.event.head_commit.message, 'merge main into dev') &&
+       !contains(github.event.head_commit.message, 'Merge branch ''main'' into dev') &&
+       !contains(github.event.head_commit.message, 'chore(sync)'))
     runs-on: ubuntu-latest
-    outputs:
-      api_service: ${{ steps.cfg.outputs.api_service }}
-      gw_service: ${{ steps.cfg.outputs.gw_service }}
-      env_name: ${{ steps.cfg.outputs.env_name }}
-      portal_api: ${{ steps.cfg.outputs.portal_api }}
-      cors: ${{ steps.cfg.outputs.cors }}
     steps:
-      - id: cfg
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via WIF
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Artifact Registry
+        run: gcloud auth configure-docker asia-southeast1-docker.pkg.dev --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Determine Environment Variables
         run: |
           if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "api_service=studio-api" >> "$GITHUB_OUTPUT"
-            echo "gw_service=studio-gateway" >> "$GITHUB_OUTPUT"
-            echo "env_name=production" >> "$GITHUB_OUTPUT"
-            echo "portal_api=${{ vars.DEVLAB_PORTAL_API_URL_PROD }}" >> "$GITHUB_OUTPUT"
-            echo "cors=${{ vars.CORS_ALLOWED_ORIGINS_PROD }}" >> "$GITHUB_OUTPUT"
+            SUFFIX=""
+            ENV_NAME="production"
+            DB_URL="${{ secrets.DATABASE_URL_PROD }}"
+            PORTAL_API="${{ vars.DEVLAB_PORTAL_API_URL_PROD }}"
+            CORS="${{ vars.CORS_ALLOWED_ORIGINS_PROD }}"
           else
-            echo "api_service=studio-api-dev" >> "$GITHUB_OUTPUT"
-            echo "gw_service=studio-gateway-dev" >> "$GITHUB_OUTPUT"
-            echo "env_name=development" >> "$GITHUB_OUTPUT"
-            echo "portal_api=${{ vars.DEVLAB_PORTAL_API_URL_DEV }}" >> "$GITHUB_OUTPUT"
-            echo "cors=${{ vars.CORS_ALLOWED_ORIGINS_DEV }}" >> "$GITHUB_OUTPUT"
+            SUFFIX="-dev"
+            ENV_NAME="development"
+            DB_URL="${{ secrets.DATABASE_URL_DEV }}"
+            PORTAL_API="${{ vars.DEVLAB_PORTAL_API_URL_DEV }}"
+            CORS="${{ vars.CORS_ALLOWED_ORIGINS_DEV }}"
           fi
+          echo "API_SERVICE=studio-api${SUFFIX}" >> "$GITHUB_ENV"
+          echo "GW_SERVICE=studio-gateway${SUFFIX}" >> "$GITHUB_ENV"
+          echo "ENV_NAME=${ENV_NAME}" >> "$GITHUB_ENV"
+          echo "DB_URL=${DB_URL}" >> "$GITHUB_ENV"
+          echo "PORTAL_API=${PORTAL_API}" >> "$GITHUB_ENV"
+          echo "CORS=${CORS}" >> "$GITHUB_ENV"
+          echo "REG=asia-southeast1-docker.pkg.dev/project-cbe181a6-46e7-4c7c-8e8/cloud-run-source-deploy" >> "$GITHUB_ENV"
 
-  deploy-api:
-    name: 🚢 Deploy Studio API
-    needs: [resolve-config]
-    uses: yuvadevlab/.github/.github/workflows/reusable-deploy-cloudrun.yml@main
-    with:
-      service-name: ${{ needs.resolve-config.outputs.api_service }}
-      dockerfile: Dockerfile.api
-      port: 4002
-      min-instances: 0
-      max-instances: 2
-      env-vars: |
-        NODE_ENV=${{ needs.resolve-config.outputs.env_name }}
-        DATABASE_URL=${{ github.ref == 'refs/heads/main' && secrets.DATABASE_URL_PROD || secrets.DATABASE_URL_DEV }}
-        DEVLAB_PORTAL_API_URL=${{ needs.resolve-config.outputs.portal_api }}
-        DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }}
-        STUDIO_ENCRYPTION_KEY=${{ secrets.STUDIO_ENCRYPTION_KEY }}
-        CORS_ALLOWED_ORIGINS=${{ needs.resolve-config.outputs.cors }}
-    secrets:
-      WIF_PROVIDER: ${{ secrets.WIF_PROVIDER }}
-      WIF_SERVICE_ACCOUNT: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+      - name: Build & Push Studio API
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.api
+          push: true
+          tags: |
+            ${{ env.REG }}/${{ env.API_SERVICE }}:${{ github.sha }}
+            ${{ env.REG }}/${{ env.API_SERVICE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-  deploy-gateway:
-    name: 🚢 Deploy Studio Gateway
-    needs: [resolve-config, deploy-api]
-    uses: yuvadevlab/.github/.github/workflows/reusable-deploy-cloudrun.yml@main
-    with:
-      service-name: ${{ needs.resolve-config.outputs.gw_service }}
-      dockerfile: Dockerfile.gateway
-      port: 8002
-      min-instances: 0
-      max-instances: 2
-      env-vars: |
-        NODE_ENV=${{ needs.resolve-config.outputs.env_name }}
-        STUDIO_API_URL=${{ needs.deploy-api.outputs.service-url }}
-        DEVLAB_PORTAL_API_URL=${{ needs.resolve-config.outputs.portal_api }}
-        DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }}
-        CORS_ALLOWED_ORIGINS=${{ needs.resolve-config.outputs.cors }}
-        UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }}
-        UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
-    secrets:
-      WIF_PROVIDER: ${{ secrets.WIF_PROVIDER }}
-      WIF_SERVICE_ACCOUNT: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+      - name: Deploy Studio API
+        run: |
+          gcloud run deploy "${{ env.API_SERVICE }}" \
+            --image "${{ env.REG }}/${{ env.API_SERVICE }}:${{ github.sha }}" \
+            --region asia-southeast1 \
+            --allow-unauthenticated \
+            --port 4002 \
+            --memory 512Mi \
+            --cpu 1 \
+            --cpu-boost \
+            --min-instances 0 \
+            --max-instances 2 \
+            --cpu-throttling \
+            --concurrency 80 \
+            --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;DATABASE_URL=${{ env.DB_URL }};;DEVLAB_PORTAL_API_URL=${{ env.PORTAL_API }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;STUDIO_ENCRYPTION_KEY=${{ secrets.STUDIO_ENCRYPTION_KEY }};;CORS_ALLOWED_ORIGINS=${{ env.CORS }}" \
+            --quiet
+
+      - name: Build & Push Studio Gateway
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.gateway
+          push: true
+          tags: |
+            ${{ env.REG }}/${{ env.GW_SERVICE }}:${{ github.sha }}
+            ${{ env.REG }}/${{ env.GW_SERVICE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy Studio Gateway
+        run: |
+          API_URL=$(gcloud run services describe "${{ env.API_SERVICE }}" --region asia-southeast1 --format 'value(status.url)')
+          gcloud run deploy "${{ env.GW_SERVICE }}" \
+            --image "${{ env.REG }}/${{ env.GW_SERVICE }}:${{ github.sha }}" \
+            --region asia-southeast1 \
+            --allow-unauthenticated \
+            --port 8002 \
+            --memory 512Mi \
+            --cpu 1 \
+            --cpu-boost \
+            --timeout 300 \
+            --min-instances 0 \
+            --max-instances 2 \
+            --cpu-throttling \
+            --concurrency 80 \
+            --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ env.PORTAL_API }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ env.CORS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
+            --quiet
