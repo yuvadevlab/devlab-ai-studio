@@ -5,7 +5,7 @@
   "installCommand": "pnpm install",
   "git": {
     "deploymentEnabled": {
-      "*": false,
+      "**": false,
       "main": true,
       "dev": true
     }
