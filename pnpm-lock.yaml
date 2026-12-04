@@ -308,6 +308,9 @@ importers:
       '@yuva-devlab/ai-client':
         specifier: ^0.4.0
         version: 0.4.0
+      '@yuva-devlab/auth-server':
+        specifier: ^1.1.2
+        version: 1.1.2
       '@yuva-devlab/logger':
         specifier: ^1.3.3
         version: 1.3.3
