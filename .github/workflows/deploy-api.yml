@@ -117,5 +117,6 @@ jobs:
             --cpu-throttling \
             --concurrency 80 \
             --startup-probe=httpGet.path=/api/v1/health,httpGet.port=4002,initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3 \
+            --liveness-probe=httpGet.path=/api/v1/health,httpGet.port=4002,initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3 \
             --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;DATABASE_URL=${{ env.DB_URL }};;DEVLAB_PORTAL_API_URL=${{ env.PORTAL_API }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;MASTER_KEY_HEX=${{ secrets.STUDIO_ENCRYPTION_KEY }};;CORS_ALLOWED_ORIGINS=${{ env.CORS }}" \
             --quiet
