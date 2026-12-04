@@ -21,6 +21,7 @@
 @import "@yuva-devlab/ui/components/input/input.css";
 @import "@yuva-devlab/ui/components/label/label.css";
 @import "@yuva-devlab/ui/components/loading-state/loading-state.css";
+@import "@yuva-devlab/ui/components/markdown/markdown.css";
 @import "@yuva-devlab/ui/components/metric-card/metric-card.css";
 @import "@yuva-devlab/ui/components/password-input/password-input.css";
 @import "@yuva-devlab/ui/components/search-input/search-input.css";
@@ -40,5 +41,6 @@
 @import "./styles/studio-kpi-card.css";
 @import "./styles/studio-provider-card.css";
 @import "./styles/studio-drawer.css";
+@import "./styles/studio-info-button.css";
 @import "./styles/studio-model-bars.css";
 @import "./styles/studio-latency-histogram.css";

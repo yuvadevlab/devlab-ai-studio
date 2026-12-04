@@ -1,6 +1,7 @@
 import { Controller, Get, Module } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { STUDIO_CONFIG, StudioApiRoute } from "@devlab-ai-studio/shared-types";
+import { GatewayAuthGuard } from "./common/auth/gateway-auth.guard";
 import { ProfileCacheService } from "./common/cache/profile-cache.service";
 import { StudioHttpClient } from "./common/http/studio-http.client";
 import { TelemetryPublisherService } from "./common/telemetry/telemetry-publisher.service";
@@ -27,6 +28,7 @@ class GatewayHealthController {
 @Module({
   controllers: [GatewayHealthController, GatewayController],
   providers: [
+    GatewayAuthGuard,
     StudioHttpClient,
     ProfileCacheService,
     TelemetryPublisherService,

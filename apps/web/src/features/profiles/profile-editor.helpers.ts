@@ -1,4 +1,10 @@
-import { AgentCreativityPreset, DEFAULT_AI_FEATURE_FLAGS } from "@devlab-ai-studio/shared-types";
+import {
+  AgentCreativityPreset,
+  DEFAULT_AI_FEATURE_FLAGS,
+  DEFAULT_GENERIC_SYSTEM_PROMPT,
+  DEFAULT_RESPONSE_STYLE,
+} from "@devlab-ai-studio/shared-types";
+import type { ResponseStyleConfig } from "@devlab-ai-studio/validation";
 import type {
   StudioModel,
   StudioProfile,
@@ -40,6 +46,7 @@ export function resolveProfileFields(
     maxTurns?: number;
     maxTokens?: number;
     systemPrompt?: string;
+    responseStyle?: ResponseStyleConfig | null;
     featureFlags?: Record<FeatureFlagKey, boolean>;
     fallbacks?: string[];
   },
@@ -66,7 +73,14 @@ export function resolveProfileFields(
       AgentCreativityPreset.ANALYTICAL,
     resolvedMaxTurns: overrides.maxTurns ?? selectedVersion?.maxTurns ?? 8,
     resolvedMaxTokens: overrides.maxTokens ?? selectedVersion?.maxTokens ?? 4096,
-    resolvedSystemPrompt: overrides.systemPrompt ?? selectedVersion?.systemPrompt ?? "",
+    resolvedSystemPrompt:
+      overrides.systemPrompt ??
+      selectedVersion?.systemPrompt ??
+      (isNew ? DEFAULT_GENERIC_SYSTEM_PROMPT : ""),
+    resolvedResponseStyle:
+      overrides.responseStyle !== undefined
+        ? overrides.responseStyle
+        : (selectedVersion?.responseStyle ?? (isNew ? { ...DEFAULT_RESPONSE_STYLE } : null)),
     resolvedFeatureFlags: (overrides.featureFlags ?? {
       ...DEFAULT_AI_FEATURE_FLAGS,
       ...((selectedVersion?.featureFlags ?? {}) as Partial<Record<FeatureFlagKey, boolean>>),

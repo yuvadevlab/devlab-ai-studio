@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input, Plus, Sparkles, Trash2 } from "@devlab-ai-studio/ui";
+import { Button, Input, Plus, Sparkles, StudioInfoButton, Trash2 } from "@devlab-ai-studio/ui";
+import { STUDIO_INFO_COPY } from "@/constants/ui-copy-info";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioStarterPrompt } from "@/lib/studio-api.types";
 
@@ -31,8 +32,9 @@ export function StarterPromptsManager({ prompts, onChange }: StarterPromptsManag
     <div className="studio-starter-prompts">
       <div className="studio-starter-header">
         <span className="studio-starter-title">
-          <Sparkles size={13} style={{ display: "inline", marginRight: 6 }} />
+          <Sparkles size={12} aria-hidden="true" />
           {STUDIO_WEB_COPY.PROFILES.STARTER_PROMPTS_TITLE}
+          <StudioInfoButton {...STUDIO_INFO_COPY.STARTER_PROMPTS} />
         </span>
         <span className="studio-starter-subtitle">
           {STUDIO_WEB_COPY.PROFILES.STARTER_PROMPTS_SUBTITLE}
@@ -47,16 +49,21 @@ export function StarterPromptsManager({ prompts, onChange }: StarterPromptsManag
                 <span className="studio-starter-label">{item.label}</span>
                 <span className="studio-starter-prompt">{item.prompt}</span>
               </div>
-              <Button type="button" variant="ghost" size="icon" onClick={() => handleRemove(index)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="studio-starter-remove"
+                aria-label={STUDIO_WEB_COPY.PROFILES.STARTER_PROMPTS_REMOVE}
+                onClick={() => handleRemove(index)}
+              >
                 <Trash2 size={13} />
               </Button>
             </div>
           ))}
         </div>
       ) : (
-        <span className="studio-starter-subtitle">
-          {STUDIO_WEB_COPY.PROFILES.STARTER_PROMPTS_EMPTY}
-        </span>
+        <div className="studio-starter-empty">{STUDIO_WEB_COPY.PROFILES.STARTER_PROMPTS_EMPTY}</div>
       )}
 
       <div className="studio-starter-add-row">

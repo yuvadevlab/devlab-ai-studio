@@ -2,18 +2,19 @@
 
 import type { SyntheticEvent } from "react";
 import { AgentCreativityPreset, DEFAULT_AI_FEATURE_FLAGS } from "@devlab-ai-studio/shared-types";
+import type { ResponseStyleConfig } from "@devlab-ai-studio/validation";
 import {
   Button,
   Input,
   Slider,
   SlidersHorizontal,
   StudioFormField,
+  StudioInfoButton,
   StudioPanel,
-  StudioSelectField,
   Switch,
   Textarea,
-  X,
 } from "@devlab-ai-studio/ui";
+import { STUDIO_INFO_COPY } from "@/constants/ui-copy-info";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type {
   StudioModel,
@@ -22,8 +23,10 @@ import type {
   StudioStarterPrompt,
 } from "@/lib/studio-api";
 import { versionHasArchivedModel } from "./profile-editor.helpers";
+import { FallbackModelsField } from "./fallback-models-field";
 import { ProfilePolicyFooter } from "./profile-policy-footer";
 import { ProfileVersionBar } from "./profile-version-bar";
+import { ResponseStyleEditor } from "./response-style-editor";
 import { StarterPromptsManager } from "./starter-prompts-manager";
 import { TierModelsSelector } from "./tier-models-selector";
 
@@ -55,6 +58,7 @@ export interface ProfilePolicyEditorProps {
   maxTurns: number;
   maxTokens: number;
   systemPrompt: string;
+  responseStyle: ResponseStyleConfig | null;
   featureFlags: Record<FeatureFlagKey, boolean>;
   fallbacks: string[];
   saving: boolean;
@@ -69,6 +73,7 @@ export interface ProfilePolicyEditorProps {
   onMaxTurnsChange: (val: number) => void;
   onMaxTokensChange: (val: number) => void;
   onSystemPromptChange: (val: string) => void;
+  onResponseStyleChange: (val: ResponseStyleConfig) => void;
   onToggleFeature: (key: FeatureFlagKey, checked: boolean) => void;
   onAddFallback: (id: string) => void;
   onRemoveFallback: (id: string) => void;
@@ -190,9 +195,13 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
           />
         </StudioFormField>
 
+        <ResponseStyleEditor value={props.responseStyle} onChange={props.onResponseStyleChange} />
+
         <div className="studio-field">
-          <span>
-            <SlidersHorizontal size={13} /> {STUDIO_WEB_COPY.PROFILES.FEATURE_FLAGS_TITLE}
+          <span className="studio-field-label">
+            <SlidersHorizontal size={12} aria-hidden="true" />
+            {STUDIO_WEB_COPY.PROFILES.FEATURE_FLAGS_TITLE}
+            <StudioInfoButton {...STUDIO_INFO_COPY.FEATURE_FLAGS} />
           </span>
           <div className="studio-feature-list">
             {FEATURE_KEYS.map((key) => (
@@ -207,37 +216,13 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
           </div>
         </div>
 
-        <StudioFormField
-          label={STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACKS}
-          hint={STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACK_HINT}
-        >
-          <div className="studio-tag-row">
-            {props.fallbacks.map((id) => {
-              const model = modelMap.get(id);
-              return (
-                <span className="studio-tag" key={id}>
-                  {model ? `${model.displayName} (${model.modelId})` : id}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => props.onRemoveFallback(id)}
-                  >
-                    <X size={11} />
-                  </Button>
-                </span>
-              );
-            })}
-            {availableFallbacks.length > 0 ? (
-              <StudioSelectField
-                value=""
-                placeholder={STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACK_PLACEHOLDER}
-                options={availableFallbacks}
-                onValueChange={props.onAddFallback}
-              />
-            ) : null}
-          </div>
-        </StudioFormField>
+        <FallbackModelsField
+          fallbacks={props.fallbacks}
+          modelMap={modelMap}
+          availableFallbacks={availableFallbacks}
+          onAddFallback={props.onAddFallback}
+          onRemoveFallback={props.onRemoveFallback}
+        />
 
         <StarterPromptsManager
           prompts={props.starterPrompts}

@@ -71,6 +71,9 @@ export class ProfilesRepository {
           qualityModelId: input.qualityModelId,
           fallbackModelIds: input.fallbackModelIds,
           starterPrompts: (input.starterPrompts ?? []) as unknown as object,
+          ...(input.responseStyle !== undefined
+            ? { responseStyle: input.responseStyle as unknown as object }
+            : {}),
           creativityPreset: input.creativityPreset,
           temperature: input.temperature,
           maxTurns: input.maxTurns,
@@ -114,6 +117,9 @@ export class ProfilesRepository {
             : {}),
           ...(input.starterPrompts !== undefined
             ? { starterPrompts: input.starterPrompts as unknown as object }
+            : {}),
+          ...(input.responseStyle !== undefined
+            ? { responseStyle: input.responseStyle as unknown as object }
             : {}),
           ...(input.creativityPreset !== undefined
             ? { creativityPreset: input.creativityPreset }

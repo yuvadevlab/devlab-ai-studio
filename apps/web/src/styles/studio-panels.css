@@ -52,6 +52,12 @@
     font-weight: 540;
   }
 
+  .studio-field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .studio-field > span small {
     color: var(--studio-text-dim);
     font-size: 10px;
@@ -164,13 +170,22 @@
     width: 100%;
     align-items: center;
     gap: 10px;
-    padding: 10px;
+    padding: 9px 10px;
     border: 0;
     border-radius: 6px;
     background: transparent;
     color: var(--foreground);
+    font-size: 12px;
     cursor: pointer;
     text-align: left;
+  }
+
+  .studio-profile-item strong {
+    font-weight: 550;
+  }
+
+  .studio-profile-item small {
+    font-size: 10px;
   }
 
   .studio-profile-item:hover {
@@ -190,6 +205,26 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 20px;
     padding: 16px 0;
+  }
+
+  .studio-style-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 0;
+    border-top: 1px solid var(--studio-line);
+  }
+
+  .studio-style-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 20px;
+  }
+
+  @media (max-width: 768px) {
+    .studio-style-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   .studio-preset-group {
@@ -214,92 +249,50 @@
 
   .studio-feature-row {
     display: flex;
-    min-height: 44px;
+    min-height: 40px;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     border-bottom: 1px solid var(--studio-line);
     color: var(--studio-text-soft);
-    font-size: 12px;
+    font-size: 11px;
   }
 
   .studio-tag-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .studio-starter-prompts {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 0;
-    border-top: 1px solid var(--studio-line);
-  }
-
-  .studio-starter-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .studio-starter-card {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--studio-line);
-    border-radius: 6px;
-    background: var(--studio-panel-raised);
-  }
-
-  .studio-starter-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .studio-starter-label {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--studio-text-main);
-  }
-
-  .studio-starter-prompt {
-    font-size: 12px;
-    color: var(--studio-text-soft);
-    line-height: 1.4;
-  }
-
-  .studio-starter-add-row {
-    display: grid;
-    grid-template-columns: 200px 1fr auto;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .studio-tier-header {
-    display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--studio-text-soft);
   }
 
   .studio-tag {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
+    gap: 4px;
+    padding: 3px 4px 3px 8px;
     border: 1px solid var(--studio-line);
     border-radius: 5px;
     background: var(--studio-panel-raised);
+    color: var(--studio-text-main);
     font-family: var(--font-mono);
     font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .studio-tag-text {
+    max-width: 24rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .studio-tag-remove {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    padding: 0;
+    border-radius: 4px;
+    color: var(--studio-text-soft);
   }
 
   .studio-terminal {
@@ -450,11 +443,11 @@
     color: var(--foreground);
     font-size: 12px;
     line-height: 1.6;
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
   .studio-chat-message.is-user .studio-chat-bubble {
+    white-space: pre-wrap;
     border-color: color-mix(in oklab, var(--studio-accent) 34%, transparent);
     background: var(--studio-accent-soft);
   }
@@ -486,11 +479,11 @@
   }
 
   .studio-tier-title {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--studio-text-main);
+    color: var(--studio-text-soft);
   }
 
   .studio-tier-subtitle {
@@ -513,9 +506,11 @@
   .studio-starter-prompts {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px 0;
-    border-top: 1px solid var(--studio-line);
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--studio-line);
+    border-radius: 8px;
+    background: var(--studio-panel-raised);
   }
 
   .studio-starter-header {
@@ -525,16 +520,25 @@
   }
 
   .studio-starter-title {
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--studio-text-main);
+    color: var(--studio-text-soft);
   }
 
   .studio-starter-subtitle {
     font-size: 11px;
     color: var(--studio-text-soft);
+  }
+
+  .studio-starter-empty {
+    padding: 2px 0;
+    font-size: 11px;
+    color: var(--studio-text-dim);
   }
 
   .studio-starter-list {
@@ -545,13 +549,13 @@
 
   .studio-starter-card {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     border: 1px solid var(--studio-line);
     border-radius: 6px;
-    background: var(--studio-panel-raised);
+    background: var(--studio-panel);
   }
 
   .studio-starter-info {
@@ -562,16 +566,24 @@
   }
 
   .studio-starter-label {
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 11px;
+    font-weight: 540;
     color: var(--studio-text-main);
   }
 
   .studio-starter-prompt {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--studio-text-soft);
     line-height: 1.4;
     word-break: break-word;
+  }
+
+  .studio-starter-remove {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    flex-shrink: 0;
+    color: var(--studio-text-soft);
   }
 
   .studio-starter-add-row {

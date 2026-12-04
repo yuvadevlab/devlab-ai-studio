@@ -103,6 +103,28 @@ export class ProfilesService {
     return this.repository.publishVersion(profile.id, input.versionId);
   }
 
+  async getStarterPrompts(
+    appSlug: string,
+    profileSlug: string,
+  ): Promise<{ starterPrompts: ResolvedProfileResponse["starterPrompts"] }> {
+    const app = await this.repository.findAppBySlug(appSlug);
+    if (!app) throw new NotFoundException(`Consumer app "${appSlug}" not found`);
+
+    const profile = await this.repository.findProfileWithVersions(app.id, profileSlug);
+    if (!profile || profile.versions.length === 0) {
+      throw new NotFoundException(`Profile "${profileSlug}" not found for app "${appSlug}"`);
+    }
+
+    const activeVersion =
+      profile.versions.find((v) => v.id === profile.publishedVersionId) ?? profile.versions[0];
+
+    return {
+      starterPrompts: (Array.isArray(activeVersion.starterPrompts)
+        ? activeVersion.starterPrompts
+        : []) as unknown as ResolvedProfileResponse["starterPrompts"],
+    };
+  }
+
   async resolveProfile(
     appSlug: string,
     profileSlug: string,
@@ -163,6 +185,8 @@ export class ProfilesService {
       profileId: profile.id,
       mcpEndpointUrl: app.mcpEndpointUrl ?? null,
       systemPrompt: activeVersion.systemPrompt,
+      responseStyle: (activeVersion.responseStyle ??
+        null) as ResolvedProfileResponse["responseStyle"],
       starterPrompts: (Array.isArray(activeVersion.starterPrompts)
         ? activeVersion.starterPrompts
         : []) as unknown as ResolvedProfileResponse["starterPrompts"],

@@ -9,8 +9,40 @@ import {
   AgentCreativityPreset,
   CREATIVITY_TEMPERATURE_MAP,
   DEFAULT_AI_FEATURE_FLAGS,
+  EmojiUsage,
   POLICY_BOUNDS,
+  ResponseVerbosity,
+  ResponseVoice,
+  VisualHighlightMode,
 } from "@devlab-ai-studio/shared-types";
+
+export const responseStyleSchema = z.object({
+  voice: z
+    .enum([
+      ResponseVoice.DEFAULT,
+      ResponseVoice.FRIENDLY,
+      ResponseVoice.CARING,
+      ResponseVoice.FUN,
+      ResponseVoice.PROFESSIONAL,
+      ResponseVoice.CONCISE,
+    ])
+    .default(ResponseVoice.DEFAULT),
+  verbosity: z
+    .enum([ResponseVerbosity.BRIEF, ResponseVerbosity.BALANCED, ResponseVerbosity.DETAILED])
+    .default(ResponseVerbosity.BALANCED),
+  emojiUsage: z
+    .enum([EmojiUsage.NONE, EmojiUsage.SUBTLE, EmojiUsage.EXPRESSIVE])
+    .default(EmojiUsage.NONE),
+  highlightMode: z
+    .enum([
+      VisualHighlightMode.PLAIN,
+      VisualHighlightMode.KEY_VALUES,
+      VisualHighlightMode.SEMANTIC_CALLOUTS,
+    ])
+    .default(VisualHighlightMode.KEY_VALUES),
+});
+
+export type ResponseStyleConfig = z.infer<typeof responseStyleSchema>;
 
 export const AppAiFeatureFlagsSchema = z.object({
   enableAgentMode: z.boolean().default(DEFAULT_AI_FEATURE_FLAGS.enableAgentMode),
@@ -95,6 +127,7 @@ export interface ResolvedProfileResponse {
   profileId: string;
   mcpEndpointUrl?: string | null;
   systemPrompt: string;
+  responseStyle?: ResponseStyleConfig | null;
   starterPrompts: StarterPromptItem[];
   policy: AppAiPolicy & { temperature: number };
   primaryModel: ResolvedModelTarget;

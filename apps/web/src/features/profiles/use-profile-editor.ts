@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AgentCreativityPreset } from "@devlab-ai-studio/shared-types";
+import type { ResponseStyleConfig } from "@devlab-ai-studio/validation";
 import { toast } from "@devlab-ai-studio/ui";
 import { StudioQueryKey } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
@@ -61,6 +62,9 @@ export function useProfileEditor(
   const [maxTurns, setMaxTurns] = useState<number | undefined>(undefined);
   const [maxTokens, setMaxTokens] = useState<number | undefined>(undefined);
   const [systemPrompt, setSystemPrompt] = useState<string | undefined>(undefined);
+  const [responseStyle, setResponseStyle] = useState<ResponseStyleConfig | null | undefined>(
+    undefined,
+  );
   const [featureFlags, setFeatureFlags] = useState<Record<FeatureFlagKey, boolean> | undefined>(
     undefined,
   );
@@ -77,6 +81,7 @@ export function useProfileEditor(
     setMaxTurns(undefined);
     setMaxTokens(undefined);
     setSystemPrompt(undefined);
+    setResponseStyle(undefined);
     setFeatureFlags(undefined);
     setFallbacks(undefined);
   };
@@ -92,6 +97,7 @@ export function useProfileEditor(
     maxTurns,
     maxTokens,
     systemPrompt,
+    responseStyle,
     featureFlags,
     fallbacks,
   });
@@ -109,6 +115,7 @@ export function useProfileEditor(
       maxTurns,
       maxTokens,
       systemPrompt,
+      responseStyle,
       featureFlags,
       fallbacks,
     ].some((val) => val !== undefined);
@@ -147,6 +154,7 @@ export function useProfileEditor(
     featureFlags: resolved.resolvedFeatureFlags,
     enabledToolNamespaces: [],
     systemPrompt: resolved.resolvedSystemPrompt,
+    responseStyle: resolved.resolvedResponseStyle,
     publish,
   });
 
@@ -225,6 +233,7 @@ export function useProfileEditor(
     setMaxTurns,
     setMaxTokens,
     setSystemPrompt,
+    setResponseStyle,
     setFeatureFlags,
     setFallbacks,
     selectProfile,

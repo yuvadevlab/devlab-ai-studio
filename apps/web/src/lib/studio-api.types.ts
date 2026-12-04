@@ -4,6 +4,8 @@
  * @module @devlab-ai-studio/web/lib/studio-api.types
  */
 
+import type { ResponseStyleConfig } from "@devlab-ai-studio/validation";
+
 export interface ApiEnvelope<T> {
   success: boolean;
   data: T;
@@ -67,6 +69,7 @@ export interface StudioProfileVersion {
   maxTurns: number;
   maxTokens: number;
   systemPrompt: string;
+  responseStyle?: ResponseStyleConfig | null;
   featureFlags: Record<string, boolean>;
   primaryModel?: StudioModel;
   fastModel?: StudioModel;

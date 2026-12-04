@@ -12,7 +12,7 @@ import {
   DEFAULT_AI_FEATURE_FLAGS,
   POLICY_BOUNDS,
 } from "@devlab-ai-studio/shared-types";
-import { AppAiFeatureFlagsSchema } from "./policy.schema";
+import { AppAiFeatureFlagsSchema, responseStyleSchema } from "./policy.schema";
 
 const kebabSlugSchema = z
   .string()
@@ -106,6 +106,7 @@ export const createProfileVersionSchema = z.object({
   qualityModelId: z.string().uuid().optional().nullable(),
   fallbackModelIds: z.array(z.string().uuid()).default([]),
   starterPrompts: z.array(starterPromptSchema).default([]),
+  responseStyle: responseStyleSchema.optional().nullable(),
   creativityPreset: z
     .enum([
       AgentCreativityPreset.ANALYTICAL,

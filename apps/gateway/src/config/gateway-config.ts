@@ -12,6 +12,8 @@ export interface GatewayConfig {
   profileCacheTtlMs: number;
   logEnabled: boolean;
   logLevel: LogLevel;
+  portalApiUrl: string;
+  devlabApiKey?: string;
 }
 
 /** Parses and validates process environment variables using {@link gatewayEnvSchema}. */
@@ -31,5 +33,7 @@ export function loadGatewayConfig(): GatewayConfig {
     profileCacheTtlMs: env.PROFILE_CACHE_TTL_MS,
     logEnabled: env.LOG_ENABLED,
     logLevel: env.LOG_LEVEL,
+    portalApiUrl: env.DEVLAB_PORTAL_API_URL.replace(/\/+$/, ""),
+    devlabApiKey: env.DEVLAB_API_KEY || undefined,
   };
 }

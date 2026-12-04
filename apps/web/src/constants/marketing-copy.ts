@@ -37,14 +37,14 @@ export const STUDIO_MARKETING_COPY = {
       eyebrow: "01 · DATA PLANE",
       title: "Unbuffered SSE AI Gateway",
       description:
-        "Stream completions with automatic multi-tier model fallbacks, bounded TTL profile caching, and scoped app-key authentication.",
+        "Stream completions and MCP tool calls with 3-tier model routing, HITL approvals, bounded profile caching, and Portal JWT / M2M auth.",
       href: "/ai-gateway",
     },
     {
       eyebrow: "02 · CONTROL PLANE",
       title: "Versioned Agent Profiles",
       description:
-        "Publish immutable agent policy versions with clamped temperature, turn/token bounds, feature flags, and instant rollback.",
+        "Publish immutable agent policy versions with Primary/Fast/Quality tiers, clamped bounds, dynamic starter prompts, and instant rollback.",
       href: "/agent-profiles",
     },
     {
@@ -64,7 +64,7 @@ export const STUDIO_MARKETING_COPY = {
     {
       question: "How do consumer applications authenticate with the AI Gateway?",
       answer:
-        "Each registered consumer app receives a scoped bearer key hashed with SHA-256 at rest. The Gateway verifies keys and enforces app budgets before streaming.",
+        "Consumer apps authenticate with DevLab Portal User JWTs (verified via RS256 JWKS), Portal M2M keys (dlk_*), or scoped SHA-256 app keys. The Gateway verifies every request and enforces monthly app budgets before streaming.",
     },
     {
       question: "Can I update agent prompts and routing without redeploying apps?",
@@ -151,12 +151,14 @@ export const STUDIO_MARKETING_COPY = {
           detail: "Every save creates an auditable version you can publish or roll back instantly.",
         },
         {
-          title: "Clamped Runtime Overrides",
-          detail: "Allow safe per-request overrides while enforcing hard Control Plane bounds.",
+          title: "3-Tier Routing & MCP Tools",
+          detail:
+            "Assign Primary, Fast, and Quality models per profile and connect consumer MCP tool servers with HITL confirmation.",
         },
         {
-          title: "Feature Flag Controls",
-          detail: "Toggle reasoning streams, tool execution, and live console flags per profile.",
+          title: "Dynamic Starter Prompts",
+          detail:
+            "Configure conversation starter prompts in Studio and serve them to consumer apps without redeploying.",
         },
       ],
     },

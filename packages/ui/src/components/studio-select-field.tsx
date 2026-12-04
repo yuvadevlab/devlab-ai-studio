@@ -24,6 +24,8 @@ export interface StudioSelectFieldProps {
   ariaLabel?: string;
 }
 
+const EMPTY_OPTION_SENTINEL = "__studio_empty__";
+
 /** Reusable dropdown list component wrapping @yuva-devlab/ui Select. */
 export function StudioSelectField({
   value,
@@ -32,17 +34,26 @@ export function StudioSelectField({
   placeholder,
   ariaLabel,
 }: StudioSelectFieldProps) {
+  const hasEmptyOption = options.some((o) => o.value === "");
+  const selectValue = value === "" ? (hasEmptyOption ? EMPTY_OPTION_SENTINEL : undefined) : value;
+
   return (
-    <Select value={value} onValueChange={onValueChange}>
+    <Select
+      value={selectValue}
+      onValueChange={(next) => onValueChange(next === EMPTY_OPTION_SENTINEL ? "" : next)}
+    >
       <SelectTrigger aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
+        {options.map((option) => {
+          const itemValue = option.value === "" ? EMPTY_OPTION_SENTINEL : option.value;
+          return (
+            <SelectItem key={itemValue} value={itemValue}>
+              {option.label}
+            </SelectItem>
+          );
+        })}
       </SelectContent>
     </Select>
   );
