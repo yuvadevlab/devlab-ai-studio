@@ -9,7 +9,6 @@ import {
   type UpdateConsumerAppInput,
   type VerifyAppKeyInput,
 } from "@devlab-ai-studio/validation";
-import { Public } from "../../common/auth/public.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { AppsService } from "./apps.service";
 
@@ -51,7 +50,6 @@ export class AppsController {
     return this.appsService.rotateAppKey(slug);
   }
 
-  @Public()
   @Post(StudioApiRoute.APPS_VERIFY_KEY)
   @ApiOperation({ summary: "Verify a consumer app gateway key and return app metadata" })
   verifyAppKey(@Body(new ZodValidationPipe(verifyAppKeySchema)) body: VerifyAppKeyInput) {

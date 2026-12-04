@@ -23,6 +23,7 @@ import { TelemetryPublisherService } from "../../common/telemetry/telemetry-publ
 import { GatewayToolRunnerService, type GatewayEventSink } from "./gateway-tool-runner.service";
 import { executeToolAwareModelStream, type GatewayChatMessage } from "./llm-tool-stream.executor";
 import type { McpRequestContext } from "./mcp-client.service";
+import { compileResponseStyleDirective } from "./response-style.helper";
 import { RunEventStoreService } from "./run-event-store.service";
 
 const TOKENS_PER_MILLION = 1_000_000;
@@ -100,7 +101,9 @@ export class GatewayService {
       emit,
     );
     const messages: GatewayChatMessage[] = [];
-    if (resolved.systemPrompt) messages.push({ role: "system", content: resolved.systemPrompt });
+    const styleDirective = compileResponseStyleDirective(resolved.responseStyle);
+    const fullSystemPrompt = [resolved.systemPrompt, styleDirective].filter(Boolean).join("\n\n");
+    if (fullSystemPrompt) messages.push({ role: "system", content: fullSystemPrompt });
     for (const m of input.messages ?? []) {
       messages.push({
         role: m.role.toLowerCase() as "system" | "user" | "assistant",

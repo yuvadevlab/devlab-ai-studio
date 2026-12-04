@@ -15,13 +15,14 @@ import {
 } from "@devlab-ai-studio/shared-types";
 import { StudioWebDefaults } from "@/constants/routes.constants";
 import { extractResponseError } from "./studio-error";
+import { readPortalToken } from "./portal-session";
 
 function getGatewayBaseUrl(): string {
   return process.env.NEXT_PUBLIC_STUDIO_GATEWAY_URL || StudioWebDefaults.GATEWAY_URL;
 }
 
 export async function streamGatewayRun(
-  params: { appKey: string; appSlug?: string; profileSlug: string; prompt: string },
+  params: { appKey?: string; appSlug?: string; profileSlug: string; prompt: string },
   onEvent: (event: GatewayStreamEvent) => void,
 ): Promise<void> {
   const url = buildStudioApiUrl(
@@ -30,11 +31,14 @@ export async function streamGatewayRun(
     StudioApiRoute.GATEWAY_RUNS,
     StudioApiRoute.STREAM,
   );
+  const bearer = params.appKey?.trim() || readPortalToken() || "";
   const response = await fetch(url, {
     method: HttpMethod.POST,
     headers: {
       [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.APPLICATION_JSON,
-      [HttpHeader.AUTHORIZATION]: `${HttpHeaderValue.BEARER_PREFIX}${params.appKey}`,
+      ...(bearer
+        ? { [HttpHeader.AUTHORIZATION]: `${HttpHeaderValue.BEARER_PREFIX}${bearer}` }
+        : {}),
     },
     body: JSON.stringify({
       ...(params.appSlug ? { appSlug: params.appSlug } : {}),

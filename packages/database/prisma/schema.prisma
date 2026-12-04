@@ -119,6 +119,7 @@ model AiProfileVersion {
   featureFlags          Json         @default("{}") @map("feature_flags")
   enabledToolNamespaces String[]     @default([]) @map("enabled_tool_namespaces")
   systemPrompt          String       @default("") @map("system_prompt")
+  responseStyle         Json?        @map("response_style")
   createdAt             DateTime     @default(now()) @map("created_at")
   profile               AiProfile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
   primaryModel          ModelCatalog @relation("PrimaryModel", fields: [primaryModelId], references: [id])

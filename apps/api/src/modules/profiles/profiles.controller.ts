@@ -11,7 +11,6 @@ import {
   type PublishProfileVersionInput,
   type UpdateProfileVersionInput,
 } from "@devlab-ai-studio/validation";
-import { Public } from "../../common/auth/public.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { ProfilesService } from "./profiles.service";
 
@@ -56,7 +55,14 @@ export class ProfilesController {
     return this.profilesService.publishVersion(appSlug, profileSlug, body);
   }
 
-  @Public()
+  @Get(":profileSlug/starter-prompts")
+  @ApiOperation({
+    summary: "Get public starter prompts for a profile without exposing provider keys or prompts",
+  })
+  getStarterPrompts(@Param("appSlug") appSlug: string, @Param("profileSlug") profileSlug: string) {
+    return this.profilesService.getStarterPrompts(appSlug, profileSlug);
+  }
+
   @Get(`:profileSlug/${StudioApiRoute.PROFILE_RESOLVE}`)
   @ApiOperation({
     summary: "Resolve effective model, fallback chain, and clamped policy for a profile via GET",
@@ -65,7 +71,6 @@ export class ProfilesController {
     return this.profilesService.resolveProfile(appSlug, profileSlug);
   }
 
-  @Public()
   @Post(`:profileSlug/${StudioApiRoute.PROFILE_RESOLVE}`)
   @ApiOperation({
     summary: "Resolve effective model, fallback chain, and clamped policy for a profile",

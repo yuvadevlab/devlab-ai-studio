@@ -77,6 +77,7 @@ export function ProfilesFeature() {
             maxTurns={editor.resolvedMaxTurns}
             maxTokens={editor.resolvedMaxTokens}
             systemPrompt={editor.resolvedSystemPrompt}
+            responseStyle={editor.resolvedResponseStyle}
             featureFlags={editor.resolvedFeatureFlags}
             fallbacks={editor.resolvedFallbacks}
             saving={editor.saving}
@@ -91,6 +92,7 @@ export function ProfilesFeature() {
             onMaxTurnsChange={editor.setMaxTurns}
             onMaxTokensChange={editor.setMaxTokens}
             onSystemPromptChange={editor.setSystemPrompt}
+            onResponseStyleChange={editor.setResponseStyle}
             onToggleFeature={(key: FeatureFlagKey, checked: boolean) =>
               editor.setFeatureFlags({ ...editor.resolvedFeatureFlags, [key]: checked })
             }

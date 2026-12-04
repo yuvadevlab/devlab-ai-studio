@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { HttpHeader, HttpHeaderValue, HttpMethod } from "@devlab-ai-studio/shared-types";
+import { loadGatewayConfig } from "../../config/gateway-config";
 import { GATEWAY_LIMITS } from "../../config/gateway.constants";
 
 /** Options for {@link StudioHttpClient.postJson}. */
@@ -14,16 +15,21 @@ export interface PostJsonOptions {
  */
 @Injectable()
 export class StudioHttpClient {
+  private readonly config = loadGatewayConfig();
+
   async postJson<TRequest, TResponse>(
     url: string,
     body: TRequest,
     options?: PostJsonOptions,
   ): Promise<TResponse> {
+    const token =
+      options?.bearerToken ??
+      (url.startsWith(this.config.studioApiUrl) ? this.config.devlabApiKey : undefined);
     const headers: Record<string, string> = {
       [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.APPLICATION_JSON,
     };
-    if (options?.bearerToken) {
-      headers[HttpHeader.AUTHORIZATION] = `${HttpHeaderValue.BEARER_PREFIX}${options.bearerToken}`;
+    if (token) {
+      headers[HttpHeader.AUTHORIZATION] = `${HttpHeaderValue.BEARER_PREFIX}${token}`;
     }
 
     const res = await fetch(url, {

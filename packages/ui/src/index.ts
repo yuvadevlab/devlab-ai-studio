@@ -7,6 +7,7 @@
 export * from "./components/studio-drawer";
 export * from "./components/studio-entity-row";
 export * from "./components/studio-form-field";
+export * from "./components/studio-info-button";
 export * from "./components/studio-kpi-card";
 export * from "./components/studio-latency-histogram";
 export * from "./components/studio-model-bars";
@@ -37,6 +38,8 @@ export {
   Input,
   Label,
   LoadingState,
+  Markdown,
+  type MarkdownProps,
   MetricCard,
   PasswordInput,
   SearchInput,
@@ -79,6 +82,7 @@ export {
   Ellipsis,
   ExternalLink,
   Hexagon,
+  Info,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
