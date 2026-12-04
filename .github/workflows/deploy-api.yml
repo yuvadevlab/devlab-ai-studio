@@ -1,0 +1,111 @@
+name: Deploy Studio API & Gateway
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - "apps/api/**"
+      - "apps/gateway/**"
+      - "packages/**"
+      - "Dockerfile.api"
+      - "Dockerfile.gateway"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-api-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: ⚡ Pre-Flight Quality Gate
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!contains(github.event.head_commit.message, 'sync/main-to-dev') &&
+       !contains(github.event.head_commit.message, 'reverse merge') &&
+       !contains(github.event.head_commit.message, 'merge main into dev') &&
+       !contains(github.event.head_commit.message, 'Merge branch ''main'' into dev') &&
+       !contains(github.event.head_commit.message, 'chore(sync)'))
+    uses: yuvadevlab/.github/.github/workflows/reusable-ci.yml@main
+    with:
+      node-version: "24"
+      run-tests: true
+
+  resolve-config:
+    name: ⚙️ Resolve Environment
+    needs: [validate]
+    runs-on: ubuntu-latest
+    outputs:
+      api_service: ${{ steps.cfg.outputs.api_service }}
+      gw_service: ${{ steps.cfg.outputs.gw_service }}
+      env_name: ${{ steps.cfg.outputs.env_name }}
+      portal_api: ${{ steps.cfg.outputs.portal_api }}
+      cors: ${{ steps.cfg.outputs.cors }}
+    steps:
+      - id: cfg
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "api_service=studio-api" >> "$GITHUB_OUTPUT"
+            echo "gw_service=studio-gateway" >> "$GITHUB_OUTPUT"
+            echo "env_name=production" >> "$GITHUB_OUTPUT"
+            echo "portal_api=${{ vars.DEVLAB_PORTAL_API_URL_PROD }}" >> "$GITHUB_OUTPUT"
+            echo "cors=${{ vars.CORS_ALLOWED_ORIGINS_PROD }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "api_service=studio-api-dev" >> "$GITHUB_OUTPUT"
+            echo "gw_service=studio-gateway-dev" >> "$GITHUB_OUTPUT"
+            echo "env_name=development" >> "$GITHUB_OUTPUT"
+            echo "portal_api=${{ vars.DEVLAB_PORTAL_API_URL_DEV }}" >> "$GITHUB_OUTPUT"
+            echo "cors=${{ vars.CORS_ALLOWED_ORIGINS_DEV }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-api:
+    name: 🚢 Deploy Studio API
+    needs: [resolve-config]
+    uses: yuvadevlab/.github/.github/workflows/reusable-deploy-cloudrun.yml@main
+    with:
+      service-name: ${{ needs.resolve-config.outputs.api_service }}
+      dockerfile: Dockerfile.api
+      port: 4002
+      min-instances: 0
+      max-instances: 2
+      env-vars: |
+        NODE_ENV=${{ needs.resolve-config.outputs.env_name }}
+        DATABASE_URL=${{ github.ref == 'refs/heads/main' && secrets.DATABASE_URL_PROD || secrets.DATABASE_URL_DEV }}
+        DEVLAB_PORTAL_API_URL=${{ needs.resolve-config.outputs.portal_api }}
+        DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }}
+        STUDIO_ENCRYPTION_KEY=${{ secrets.STUDIO_ENCRYPTION_KEY }}
+        CORS_ALLOWED_ORIGINS=${{ needs.resolve-config.outputs.cors }}
+    secrets:
+      WIF_PROVIDER: ${{ secrets.WIF_PROVIDER }}
+      WIF_SERVICE_ACCOUNT: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+
+  deploy-gateway:
+    name: 🚢 Deploy Studio Gateway
+    needs: [resolve-config, deploy-api]
+    uses: yuvadevlab/.github/.github/workflows/reusable-deploy-cloudrun.yml@main
+    with:
+      service-name: ${{ needs.resolve-config.outputs.gw_service }}
+      dockerfile: Dockerfile.gateway
+      port: 8002
+      min-instances: 0
+      max-instances: 2
+      env-vars: |
+        NODE_ENV=${{ needs.resolve-config.outputs.env_name }}
+        STUDIO_API_URL=${{ needs.deploy-api.outputs.service-url }}
+        DEVLAB_PORTAL_API_URL=${{ needs.resolve-config.outputs.portal_api }}
+        DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }}
+        CORS_ALLOWED_ORIGINS=${{ needs.resolve-config.outputs.cors }}
+        UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }}
+        UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+    secrets:
+      WIF_PROVIDER: ${{ secrets.WIF_PROVIDER }}
+      WIF_SERVICE_ACCOUNT: ${{ secrets.WIF_SERVICE_ACCOUNT }}
