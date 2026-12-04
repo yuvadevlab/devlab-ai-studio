@@ -10,7 +10,7 @@ import {
   EmptyState,
   Input,
   LoaderCircle,
-  PasswordInput,
+  Markdown,
   RotateCcw,
   Send,
   Sparkles,
@@ -22,7 +22,7 @@ import {
   Textarea,
   UserRound,
 } from "@devlab-ai-studio/ui";
-import { StudioQueryKey, StudioStorageKey, StudioWebDefaults } from "@/constants/routes.constants";
+import { StudioQueryKey, StudioWebDefaults } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
 import { notifyStudioError } from "@/lib/studio-error";
@@ -45,10 +45,6 @@ export function PlaygroundFeature() {
     enabled: Boolean(targetSlug),
   });
 
-  const [appKey, setAppKey] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    return window.localStorage.getItem(StudioStorageKey.PLAYGROUND_APP_KEY) ?? "";
-  });
   const [profileSlug, setProfileSlug] = useState<string>(StudioWebDefaults.DEFAULT_PROFILE_SLUG);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -62,9 +58,8 @@ export function PlaygroundFeature() {
   const handleSend = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const prompt = draft.trim();
-    if (!prompt || !appKey.trim() || streaming) return;
+    if (!prompt || streaming) return;
 
-    window.localStorage.setItem(StudioStorageKey.PLAYGROUND_APP_KEY, appKey.trim());
     setMessages((prev) => [
       ...prev,
       { role: AgentChatRole.USER, content: prompt },
@@ -77,20 +72,31 @@ export function PlaygroundFeature() {
     try {
       await streamGatewayRun(
         {
-          appKey: appKey.trim(),
           appSlug: targetSlug || undefined,
           profileSlug: resolvedProfileSlug,
           prompt,
         },
         (sseEvent) => {
-          if (sseEvent.type === GatewayStreamEventType.TOKEN) {
+          const rawEvent = sseEvent as {
+            type: string;
+            content?: string;
+            delta?: string;
+            error?: string;
+          };
+          const textChunk =
+            rawEvent.type === GatewayStreamEventType.TOKEN
+              ? rawEvent.content
+              : rawEvent.type === "text_delta"
+                ? rawEvent.delta
+                : undefined;
+          if (textChunk) {
             setMessages((prev) => {
               const updated = [...prev];
               const last = updated[updated.length - 1];
               if (last && last.role === AgentChatRole.ASSISTANT) {
                 updated[updated.length - 1] = {
                   ...last,
-                  content: last.content + sseEvent.content,
+                  content: last.content + textChunk,
                 };
               }
               return updated;
@@ -151,15 +157,6 @@ export function PlaygroundFeature() {
             </Button>
           </div>
 
-          <StudioFormField label={STUDIO_WEB_COPY.PLAYGROUND.FIELD_APP_KEY}>
-            <PasswordInput
-              className="studio-mono"
-              placeholder={STUDIO_WEB_COPY.PLAYGROUND.FIELD_APP_KEY_PLACEHOLDER}
-              value={appKey}
-              onChange={(event) => setAppKey(event.target.value)}
-            />
-          </StudioFormField>
-
           <StudioFormField label={STUDIO_WEB_COPY.PLAYGROUND.FIELD_PROFILE}>
             {profiles.length > 0 ? (
               <StudioSelectField
@@ -177,7 +174,7 @@ export function PlaygroundFeature() {
           </StudioFormField>
 
           <StudioFormField label={STUDIO_WEB_COPY.PLAYGROUND.FIELD_SYSTEM_PROMPT}>
-            <Textarea className="studio-mono" value={systemPrompt} readOnly />
+            <Textarea className="studio-mono" value={systemPrompt} readOnly rows={4} />
           </StudioFormField>
 
           <div className="studio-panel-footnote" style={{ padding: 0, borderTop: 0 }}>
@@ -215,7 +212,16 @@ export function PlaygroundFeature() {
                       ? STUDIO_WEB_COPY.PLAYGROUND.ROLE_USER
                       : STUDIO_WEB_COPY.PLAYGROUND.ROLE_ASSISTANT}
                   </div>
-                  <div className="studio-chat-bubble">{message.content}</div>
+                  <div className="studio-chat-bubble">
+                    {message.role === AgentChatRole.ASSISTANT ? (
+                      <Markdown
+                        content={message.content}
+                        streaming={streaming && index === messages.length - 1}
+                      />
+                    ) : (
+                      message.content
+                    )}
+                  </div>
                 </article>
               ))
             )}
@@ -228,11 +234,7 @@ export function PlaygroundFeature() {
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}
             />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={streaming || !draft.trim() || !appKey.trim()}
-            >
+            <Button type="submit" size="icon" disabled={streaming || !draft.trim() || !targetSlug}>
               {streaming ? <LoaderCircle size={15} /> : <Send size={15} />}
             </Button>
           </form>

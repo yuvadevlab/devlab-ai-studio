@@ -80,6 +80,8 @@ export const gatewayEnvSchema = z
       .default(SERVER_DEFAULTS.PROFILE_CACHE_TTL_MS),
     LOG_ENABLED: booleanFlagSchema,
     LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
+    DEVLAB_PORTAL_API_URL: z.string().url().default("http://localhost:4000"),
+    DEVLAB_API_KEY: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;

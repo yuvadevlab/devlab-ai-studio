@@ -6,6 +6,7 @@ import { DevLabAuthProvider } from "@yuva-devlab/auth-client";
 import { ThemeProvider, Toaster } from "@devlab-ai-studio/ui";
 import { StudioWebDefaults } from "@/constants/routes.constants";
 import { ActiveAppProvider } from "./active-app-context";
+import { StudioSessionSync } from "./studio-session-sync";
 
 export function StudioProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -27,6 +28,7 @@ export function StudioProviders({ children }: { children: ReactNode }) {
         portalUrl={StudioWebDefaults.PORTAL_WEB_URL}
         gatewayUrl={StudioWebDefaults.PORTAL_API_URL}
       >
+        <StudioSessionSync />
         <QueryClientProvider client={queryClient}>
           <ActiveAppProvider>
             {children}

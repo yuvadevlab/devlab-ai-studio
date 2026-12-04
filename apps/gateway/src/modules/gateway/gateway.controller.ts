@@ -1,117 +1,243 @@
+/**
+ * @file apps/gateway/src/modules/gateway/gateway.controller.ts
+ * @description Fastify SSE and run-control endpoints for Studio Gateway:
+ * streaming runs, background run creation, `afterSeq` reconnection, pause/resume/cancel/redirect,
+ * and HITL action confirmation/rejection.
+ */
+
 import {
   BadRequestException,
   Body,
   Controller,
-  HttpCode,
-  HttpStatus,
+  Get,
+  Headers,
+  NotFoundException,
+  Param,
   Post,
-  Req,
+  Query,
   Res,
-  UnauthorizedException,
 } from "@nestjs/common";
-import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
-  GatewayStreamEventType,
   HttpHeader,
   HttpHeaderValue,
   SSE_HTTP_STATUS_OK,
   StudioApiRoute,
-  type GatewayStreamEvent,
 } from "@devlab-ai-studio/shared-types";
-import { gatewayRunRequestSchema, type GatewayRunRequest } from "@devlab-ai-studio/validation";
-import { Logger } from "@yuva-devlab/logger";
-import type { IncomingMessage, ServerResponse } from "node:http";
-import { ProfileCacheService } from "../../common/cache/profile-cache.service";
+import { gatewayRunRequestSchema } from "@devlab-ai-studio/validation";
+import {
+  AgentExecutionStatus,
+  AgentStreamEventType,
+  formatSseFrame,
+  type AgentStreamEvent,
+} from "@yuva-devlab/agent-protocol";
 import { GatewayService } from "./gateway.service";
-
-interface FastifyRawRequest {
-  raw: IncomingMessage;
-}
+import type { McpRequestContext } from "./mcp-client.service";
+import { RunEventStoreService } from "./run-event-store.service";
 
 interface FastifyRawReply {
-  raw: ServerResponse;
+  raw: {
+    writeHead: (statusCode: number, headers: Record<string, string>) => void;
+    write: (chunk: string) => boolean;
+    end: () => void;
+    on: (event: string, listener: () => void) => void;
+  };
 }
 
-@ApiTags(StudioApiRoute.GATEWAY)
+function buildSseHeaders(): Record<string, string> {
+  return {
+    [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.SSE_CONTENT_TYPE,
+    [HttpHeader.CACHE_CONTROL]: HttpHeaderValue.SSE_CACHE_CONTROL,
+    [HttpHeader.CONNECTION]: HttpHeaderValue.KEEP_ALIVE,
+    [HttpHeader.ACCEL_BUFFERING]: HttpHeaderValue.NO,
+  };
+}
+
 @Controller(StudioApiRoute.GATEWAY)
 export class GatewayController {
-  private readonly logger = new Logger(GatewayController.name);
-
   constructor(
     private readonly gatewayService: GatewayService,
-    private readonly profileCache: ProfileCacheService,
+    private readonly runStore: RunEventStoreService,
   ) {}
 
   @Post(StudioApiRoute.GATEWAY_RUNS_STREAM)
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Stream an AI agent run over unbuffered HTTP 200 SSE" })
   async streamRun(
-    @Body() rawBody: unknown,
-    @Req() req: FastifyRawRequest,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string | undefined>,
     @Res() reply: FastifyRawReply,
   ): Promise<void> {
-    const result = gatewayRunRequestSchema.safeParse(rawBody);
-    if (!result.success) {
-      const errorMsg = result.error.errors
-        .map((error) => `${error.path.join(".")}: ${error.message}`)
-        .join(", ");
-      throw new BadRequestException(`Validation failed: ${errorMsg}`);
-    }
-    const parsed = result.data as GatewayRunRequest;
-    const authHeader = req.raw.headers.authorization;
-    const rawKey = authHeader?.startsWith(HttpHeaderValue.BEARER_PREFIX)
-      ? authHeader.slice(HttpHeaderValue.BEARER_PREFIX.length).trim()
-      : undefined;
-
-    let appSlug = parsed.appSlug;
-    if (rawKey) {
-      try {
-        const verifiedApp = await this.profileCache.verifyAppKey(rawKey);
-        appSlug = verifiedApp.slug;
-      } catch {
-        throw new UnauthorizedException("Invalid or inactive consumer app key");
-      }
+    const parsed = gatewayRunRequestSchema.safeParse(body);
+    if (!parsed.success || !parsed.data.appSlug) {
+      throw new BadRequestException(
+        parsed.success ? "appSlug is required" : parsed.error.flatten(),
+      );
     }
 
-    if (!appSlug) {
-      throw new BadRequestException("Either appSlug or Authorization Bearer key is required");
-    }
+    const appSlug = parsed.data.appSlug;
+    this.gatewayService.verifyAppKey(
+      appSlug,
+      headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
+    );
 
-    const rawRes = reply.raw;
-    const abortController = new AbortController();
+    const mcpContext = this.extractMcpContext(headers);
+    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders());
 
-    rawRes.statusCode = SSE_HTTP_STATUS_OK;
-    rawRes.setHeader(HttpHeader.CONTENT_TYPE, HttpHeaderValue.SSE_CONTENT_TYPE);
-    rawRes.setHeader(HttpHeader.CACHE_CONTROL, HttpHeaderValue.SSE_CACHE_CONTROL);
-    rawRes.setHeader(HttpHeader.CONNECTION, HttpHeaderValue.KEEP_ALIVE);
-    rawRes.setHeader(HttpHeader.ACCEL_BUFFERING, HttpHeaderValue.NO);
-    rawRes.flushHeaders();
-
-    req.raw.on("close", () => abortController.abort());
-
-    const emitFrame = (event: GatewayStreamEvent): void => {
-      if (!rawRes.writableEnded) {
-        rawRes.write(`data: ${JSON.stringify(event)}\n\n`);
-      }
+    const writeEvent = (event: AgentStreamEvent) => {
+      reply.raw.write(formatSseFrame(event));
     };
 
     try {
-      await this.gatewayService.streamRun(
-        { ...parsed, appSlug },
-        emitFrame,
-        abortController.signal,
-      );
-    } catch (error) {
-      this.logger.error(`[streamRun] Failed: ${(error as Error).message}`);
-      emitFrame({
-        type: GatewayStreamEventType.ERROR,
-        error: (error as Error).message || "Gateway error",
-      });
-      emitFrame({ type: GatewayStreamEventType.DONE });
+      await this.gatewayService.streamRun({ ...parsed.data, appSlug }, mcpContext, writeEvent);
     } finally {
-      if (!rawRes.writableEnded) {
-        rawRes.end();
-      }
+      reply.raw.end();
     }
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUNS)
+  startRun(@Body() body: unknown, @Headers() headers: Record<string, string | undefined>) {
+    const parsed = gatewayRunRequestSchema.safeParse(body);
+    if (!parsed.success || !parsed.data.appSlug) {
+      throw new BadRequestException(
+        parsed.success ? "appSlug is required" : parsed.error.flatten(),
+      );
+    }
+
+    const appSlug = parsed.data.appSlug;
+    this.gatewayService.verifyAppKey(
+      appSlug,
+      headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
+    );
+
+    return this.gatewayService.startBackgroundRun(
+      { ...parsed.data, appSlug },
+      this.extractMcpContext(headers),
+    );
+  }
+
+  @Get(StudioApiRoute.GATEWAY_RUN_EVENTS)
+  replayAndTailEvents(
+    @Param("runId") runId: string,
+    @Query("afterSeq") afterSeqRaw: string | undefined,
+    @Res() reply: FastifyRawReply,
+  ): void {
+    const run = this.runStore.getRun(runId);
+    if (!run) {
+      throw new NotFoundException(`Run "${runId}" not found`);
+    }
+
+    const afterSeq = afterSeqRaw ? Number.parseInt(afterSeqRaw, 10) || 0 : 0;
+    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders());
+
+    const missed = this.runStore.getEventsAfter(runId, afterSeq);
+    let alreadyDone = false;
+    for (const ev of missed) {
+      reply.raw.write(formatSseFrame(ev));
+      if (ev.type === AgentStreamEventType.DONE) alreadyDone = true;
+    }
+
+    if (
+      alreadyDone ||
+      run.status === AgentExecutionStatus.COMPLETED ||
+      run.status === AgentExecutionStatus.FAILED ||
+      run.status === AgentExecutionStatus.CANCELLED
+    ) {
+      reply.raw.end();
+      return;
+    }
+
+    const unsubscribe = this.runStore.subscribe(runId, (ev) => {
+      reply.raw.write(formatSseFrame(ev));
+      if (ev.type === AgentStreamEventType.DONE) {
+        unsubscribe();
+        reply.raw.end();
+      }
+    });
+
+    reply.raw.on("close", () => {
+      unsubscribe();
+    });
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUN_PAUSE)
+  pauseRun(@Param("runId") runId: string) {
+    if (!this.runStore.pauseRun(runId)) {
+      throw new NotFoundException(`Active run "${runId}" not found`);
+    }
+    return { ok: true, runId, status: AgentExecutionStatus.PENDING };
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUN_RESUME)
+  resumeRun(@Param("runId") runId: string) {
+    if (!this.runStore.resumeRun(runId)) {
+      throw new NotFoundException(`Active run "${runId}" not found`);
+    }
+    return { ok: true, runId, status: AgentExecutionStatus.RUNNING };
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUN_CANCEL)
+  cancelRun(@Param("runId") runId: string) {
+    if (!this.runStore.cancelRun(runId)) {
+      throw new NotFoundException(`Run "${runId}" not found`);
+    }
+    return { ok: true, runId, status: AgentExecutionStatus.CANCELLED };
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUN_REDIRECT)
+  redirectRun(@Param("runId") runId: string, @Body() body: { instruction?: string }) {
+    const instruction = body?.instruction?.trim();
+    if (!instruction) {
+      throw new BadRequestException("instruction is required");
+    }
+    if (!this.runStore.redirectRun(runId, instruction)) {
+      throw new NotFoundException(`Active run "${runId}" not found`);
+    }
+    return { ok: true, runId };
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUN_ACTION_CONFIRM)
+  confirmAction(
+    @Param("runId") runId: string,
+    @Param("actionId") actionId: string,
+    @Body() body: { version?: number; editedParams?: Record<string, unknown> },
+  ) {
+    const result = this.runStore.resolveAction(
+      runId,
+      actionId,
+      { approved: true, editedParams: body?.editedParams },
+      body?.version,
+    );
+    if (!result.ok) {
+      throw new BadRequestException(result.error);
+    }
+    return { ok: true, runId, actionId, approved: true };
+  }
+
+  @Post(StudioApiRoute.GATEWAY_RUN_ACTION_REJECT)
+  rejectAction(
+    @Param("runId") runId: string,
+    @Param("actionId") actionId: string,
+    @Body() body: { version?: number; reason?: string },
+  ) {
+    const result = this.runStore.resolveAction(
+      runId,
+      actionId,
+      { approved: false, reason: body?.reason },
+      body?.version,
+    );
+    if (!result.ok) {
+      throw new BadRequestException(result.error);
+    }
+    return { ok: true, runId, actionId, approved: false };
+  }
+
+  private extractMcpContext(headers: Record<string, string | undefined>): McpRequestContext {
+    return {
+      authorization:
+        headers["x-user-authorization"] ??
+        headers[HttpHeader.AUTHORIZATION.toLowerCase()] ??
+        headers[HttpHeader.AUTHORIZATION],
+      workspaceId: headers[HttpHeader.WORKSPACE_ID],
+      requestId: headers[HttpHeader.REQUEST_ID],
+      correlationId: headers[HttpHeader.CORRELATION_ID],
+    };
   }
 }

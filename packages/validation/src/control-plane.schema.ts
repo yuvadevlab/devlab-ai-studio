@@ -12,7 +12,7 @@ import {
   DEFAULT_AI_FEATURE_FLAGS,
   POLICY_BOUNDS,
 } from "@devlab-ai-studio/shared-types";
-import { AppAiFeatureFlagsSchema } from "./policy.schema";
+import { AppAiFeatureFlagsSchema, responseStyleSchema } from "./policy.schema";
 
 const kebabSlugSchema = z
   .string()
@@ -50,8 +50,20 @@ export const upsertModelSchema = z.object({
     .min(CATALOG_BOUNDS.MIN_CONTEXT_WINDOW)
     .max(CATALOG_BOUNDS.MAX_CONTEXT_WINDOW)
     .default(CATALOG_BOUNDS.DEFAULT_CONTEXT_WINDOW),
-  inputCostPer1M: z.number().nonnegative().default(CATALOG_BOUNDS.DEFAULT_COST_PER_1M),
-  outputCostPer1M: z.number().nonnegative().default(CATALOG_BOUNDS.DEFAULT_COST_PER_1M),
+  inputCostPer1M: z
+    .number()
+    .min(
+      CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M,
+      `Minimum platform input rate is $${CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M}/1M tokens`,
+    )
+    .default(CATALOG_BOUNDS.DEFAULT_INPUT_COST_PER_1M),
+  outputCostPer1M: z
+    .number()
+    .min(
+      CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M,
+      `Minimum platform output rate is $${CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M}/1M tokens`,
+    )
+    .default(CATALOG_BOUNDS.DEFAULT_OUTPUT_COST_PER_1M),
   isActive: z.boolean().default(true),
   isDeprecated: z.boolean().default(false),
 });
@@ -78,11 +90,23 @@ export const updateConsumerAppSchema = z.object({
 
 export type UpdateConsumerAppInput = z.infer<typeof updateConsumerAppSchema>;
 
+export const starterPromptSchema = z.object({
+  label: z.string().min(1).max(120),
+  prompt: z.string().min(1).max(1000),
+  icon: z.string().max(60).optional(),
+});
+
+export type StarterPromptInput = z.infer<typeof starterPromptSchema>;
+
 export const createProfileVersionSchema = z.object({
   slug: kebabSlugSchema,
   name: z.string().min(1).max(CATALOG_BOUNDS.NAME_MAX_LENGTH),
   primaryModelId: z.string().uuid(),
+  fastModelId: z.string().uuid().optional().nullable(),
+  qualityModelId: z.string().uuid().optional().nullable(),
   fallbackModelIds: z.array(z.string().uuid()).default([]),
+  starterPrompts: z.array(starterPromptSchema).default([]),
+  responseStyle: responseStyleSchema.optional().nullable(),
   creativityPreset: z
     .enum([
       AgentCreativityPreset.ANALYTICAL,
@@ -114,6 +138,15 @@ export const createProfileVersionSchema = z.object({
 });
 
 export type CreateProfileVersionInput = z.infer<typeof createProfileVersionSchema>;
+
+export const updateProfileVersionSchema = createProfileVersionSchema
+  .omit({ slug: true })
+  .partial()
+  .extend({
+    publish: z.boolean().optional(),
+  });
+
+export type UpdateProfileVersionInput = z.infer<typeof updateProfileVersionSchema>;
 
 export const publishProfileVersionSchema = z.object({
   versionId: z.string().uuid(),

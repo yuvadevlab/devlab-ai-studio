@@ -4,6 +4,8 @@
  * @module @devlab-ai-studio/web/lib/studio-api.types
  */
 
+import type { ResponseStyleConfig } from "@devlab-ai-studio/validation";
+
 export interface ApiEnvelope<T> {
   success: boolean;
   data: T;
@@ -17,6 +19,7 @@ export interface StudioProvider {
   baseUrl: string;
   keyMask: string | null;
   isActive: boolean;
+  archivedAt?: string | null;
   createdAt: string;
   _count?: { models: number };
 }
@@ -31,7 +34,8 @@ export interface StudioModel {
   outputCostPer1M: string | number;
   isActive: boolean;
   isDeprecated: boolean;
-  provider?: { slug: string; name: string };
+  archivedAt?: string | null;
+  provider?: { slug: string; name: string; archivedAt?: string | null };
 }
 
 export interface StudioConsumerApp {
@@ -42,15 +46,36 @@ export interface StudioConsumerApp {
   mcpEndpointUrl: string | null;
   monthlyBudgetUsd: string | number;
   isActive: boolean;
+  archivedAt?: string | null;
   createdAt: string;
+}
+
+export interface StudioStarterPrompt {
+  label: string;
+  prompt: string;
+  icon?: string;
 }
 
 export interface StudioProfileVersion {
   id: string;
   version: number;
+  primaryModelId: string;
+  fastModelId?: string | null;
+  qualityModelId?: string | null;
+  fallbackModelIds: string[];
+  starterPrompts: StudioStarterPrompt[];
+  creativityPreset: string;
+  temperature: number;
+  maxTurns: number;
+  maxTokens: number;
   systemPrompt: string;
-  policyJson: Record<string, unknown>;
+  responseStyle?: ResponseStyleConfig | null;
+  featureFlags: Record<string, boolean>;
+  primaryModel?: StudioModel;
+  fastModel?: StudioModel;
+  qualityModel?: StudioModel;
   createdAt: string;
+  policyJson?: Record<string, unknown>;
 }
 
 export interface StudioProfile {

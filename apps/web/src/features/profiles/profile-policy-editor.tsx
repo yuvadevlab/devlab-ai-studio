@@ -1,25 +1,34 @@
 "use client";
 
-import type { KeyboardEvent, SyntheticEvent } from "react";
+import type { SyntheticEvent } from "react";
 import { AgentCreativityPreset, DEFAULT_AI_FEATURE_FLAGS } from "@devlab-ai-studio/shared-types";
+import type { ResponseStyleConfig } from "@devlab-ai-studio/validation";
 import {
   Button,
-  Check,
   Input,
-  RotateCcw,
   Slider,
   SlidersHorizontal,
   StudioFormField,
+  StudioInfoButton,
   StudioPanel,
-  StudioSelectField,
-  StudioStatusPill,
-  StudioStatusTone,
   Switch,
   Textarea,
-  X,
 } from "@devlab-ai-studio/ui";
+import { STUDIO_INFO_COPY } from "@/constants/ui-copy-info";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
-import type { StudioModel, StudioProfile } from "@/lib/studio-api";
+import type {
+  StudioModel,
+  StudioProfile,
+  StudioProfileVersion,
+  StudioStarterPrompt,
+} from "@/lib/studio-api";
+import { versionHasArchivedModel } from "./profile-editor.helpers";
+import { FallbackModelsField } from "./fallback-models-field";
+import { ProfilePolicyFooter } from "./profile-policy-footer";
+import { ProfileVersionBar } from "./profile-version-bar";
+import { ResponseStyleEditor } from "./response-style-editor";
+import { StarterPromptsManager } from "./starter-prompts-manager";
+import { TierModelsSelector } from "./tier-models-selector";
 
 const CREATIVITY_PRESETS = [
   AgentCreativityPreset.ANALYTICAL,
@@ -32,41 +41,60 @@ const FEATURE_KEYS = Object.keys(DEFAULT_AI_FEATURE_FLAGS) as FeatureFlagKey[];
 
 export interface ProfilePolicyEditorProps {
   isNew: boolean;
+  isDirty: boolean;
+  isPublished: boolean;
+  canUpdateDraftInPlace: boolean;
   activeProfile: StudioProfile | undefined;
+  versions: StudioProfileVersion[];
+  selectedVersion: StudioProfileVersion | undefined;
   models: StudioModel[];
   name: string;
   slug: string;
   primaryModelId: string;
+  fastModelId?: string | null;
+  qualityModelId?: string | null;
+  starterPrompts: StudioStarterPrompt[];
   preset: AgentCreativityPreset;
   maxTurns: number;
   maxTokens: number;
   systemPrompt: string;
+  responseStyle: ResponseStyleConfig | null;
   featureFlags: Record<FeatureFlagKey, boolean>;
   fallbacks: string[];
-  fallbackInput: string;
   saving: boolean;
+  onSelectVersion: (versionId: string) => void;
   onNameChange: (val: string) => void;
   onSlugChange: (val: string) => void;
   onPrimaryModelChange: (val: string) => void;
+  onFastModelChange: (val: string) => void;
+  onQualityModelChange: (val: string) => void;
+  onStarterPromptsChange: (prompts: StudioStarterPrompt[]) => void;
   onPresetChange: (val: AgentCreativityPreset) => void;
   onMaxTurnsChange: (val: number) => void;
   onMaxTokensChange: (val: number) => void;
   onSystemPromptChange: (val: string) => void;
+  onResponseStyleChange: (val: ResponseStyleConfig) => void;
   onToggleFeature: (key: FeatureFlagKey, checked: boolean) => void;
+  onAddFallback: (id: string) => void;
   onRemoveFallback: (id: string) => void;
-  onFallbackInputChange: (val: string) => void;
-  onFallbackKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   onDiscard: () => void;
-  onPublish: (profileSlug: string, versionId: string) => void;
-  onSubmit: (event: SyntheticEvent<HTMLFormElement>) => void;
+  onSaveDraft: () => void;
+  onPublish: () => void;
+  onSaveAndPublish: () => void;
 }
 
-/** Policy version editor panel built with @yuva-devlab/ui primitives. */
+/** Policy version editor panel with version selector, draft saving, and publish workflow. */
 export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
-  const latestVersion = props.activeProfile?.versions[0];
-  const isPublished =
-    Boolean(props.activeProfile && latestVersion) &&
-    props.activeProfile?.publishedVersionId === latestVersion?.id;
+  const modelMap = new Map(props.models.map((m) => [m.id, m]));
+  const hasArchivedModel = !props.isNew && versionHasArchivedModel(props.selectedVersion);
+  const availableFallbacks = props.models
+    .filter((m) => m.id !== props.primaryModelId && !props.fallbacks.includes(m.id))
+    .map((m) => ({ value: m.id, label: `${m.displayName} (${m.modelId})` }));
+
+  const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    props.onSaveDraft();
+  };
 
   return (
     <StudioPanel
@@ -78,23 +106,24 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
       }
       description={props.activeProfile?.slug || props.slug || "—"}
       headerAction={
-        props.activeProfile && latestVersion ? (
-          <StudioStatusPill
-            tone={isPublished ? StudioStatusTone.SUCCESS : StudioStatusTone.WARNING}
-            label={
-              isPublished
-                ? STUDIO_WEB_COPY.PROFILES.PUBLISHED_BADGE
-                : STUDIO_WEB_COPY.PROFILES.DRAFT_BADGE
-            }
+        !props.isNew && props.selectedVersion ? (
+          <ProfileVersionBar
+            activeProfile={props.activeProfile}
+            versions={props.versions}
+            selectedVersion={props.selectedVersion}
+            isPublished={props.isPublished}
+            isDirty={props.isDirty}
+            hasArchivedModel={hasArchivedModel}
+            onSelectVersion={props.onSelectVersion}
           />
         ) : null
       }
     >
-      <form onSubmit={props.onSubmit} className="studio-drawer-form">
+      <form onSubmit={handleSubmit} className="studio-drawer-form">
         <div className="studio-profile-grid">
           <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_NAME}>
             <Input
-              value={props.name || props.activeProfile?.name || ""}
+              value={props.name}
               required
               onChange={(event) => props.onNameChange(event.target.value)}
             />
@@ -102,21 +131,25 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
           <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_SLUG}>
             <Input
               className="studio-mono"
-              value={props.slug || props.activeProfile?.slug || ""}
+              value={props.slug}
               required
+              disabled={!props.isNew}
               onChange={(event) => props.onSlugChange(event.target.value)}
             />
           </StudioFormField>
-          <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_MODEL}>
-            <StudioSelectField
-              value={props.primaryModelId || props.models[0]?.id || ""}
-              onValueChange={props.onPrimaryModelChange}
-              options={props.models.map((m) => ({
-                value: m.id,
-                label: `${m.displayName} (${m.modelId})`,
-              }))}
-            />
-          </StudioFormField>
+        </div>
+
+        <TierModelsSelector
+          models={props.models}
+          primaryModelId={props.primaryModelId}
+          fastModelId={props.fastModelId}
+          qualityModelId={props.qualityModelId}
+          onPrimaryModelChange={props.onPrimaryModelChange}
+          onFastModelChange={props.onFastModelChange}
+          onQualityModelChange={props.onQualityModelChange}
+        />
+
+        <div className="studio-profile-grid">
           <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_CREATIVITY}>
             <div className="studio-preset-group">
               {CREATIVITY_PRESETS.map((choice) => (
@@ -162,9 +195,13 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
           />
         </StudioFormField>
 
+        <ResponseStyleEditor value={props.responseStyle} onChange={props.onResponseStyleChange} />
+
         <div className="studio-field">
-          <span>
-            <SlidersHorizontal size={13} /> {STUDIO_WEB_COPY.PROFILES.FEATURE_FLAGS_TITLE}
+          <span className="studio-field-label">
+            <SlidersHorizontal size={12} aria-hidden="true" />
+            {STUDIO_WEB_COPY.PROFILES.FEATURE_FLAGS_TITLE}
+            <StudioInfoButton {...STUDIO_INFO_COPY.FEATURE_FLAGS} />
           </span>
           <div className="studio-feature-list">
             {FEATURE_KEYS.map((key) => (
@@ -179,53 +216,31 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
           </div>
         </div>
 
-        <StudioFormField
-          label={STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACKS}
-          hint={STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACK_HINT}
-        >
-          <div className="studio-tag-row">
-            {props.fallbacks.map((id) => (
-              <span className="studio-tag" key={id}>
-                {id}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => props.onRemoveFallback(id)}
-                >
-                  <X size={11} />
-                </Button>
-              </span>
-            ))}
-            <Input
-              className="studio-mono"
-              placeholder={STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACK_PLACEHOLDER}
-              value={props.fallbackInput}
-              onChange={(event) => props.onFallbackInputChange(event.target.value)}
-              onKeyDown={props.onFallbackKeyDown}
-            />
-          </div>
-        </StudioFormField>
+        <FallbackModelsField
+          fallbacks={props.fallbacks}
+          modelMap={modelMap}
+          availableFallbacks={availableFallbacks}
+          onAddFallback={props.onAddFallback}
+          onRemoveFallback={props.onRemoveFallback}
+        />
 
-        <div className="studio-drawer-actions">
-          {props.activeProfile ? (
-            <Button type="button" variant="outline" onClick={props.onDiscard}>
-              <RotateCcw size={13} /> {STUDIO_WEB_COPY.PROFILES.DISCARD}
-            </Button>
-          ) : null}
-          {props.activeProfile && latestVersion && !isPublished ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => props.onPublish(props.activeProfile!.slug, latestVersion.id)}
-            >
-              {STUDIO_WEB_COPY.PROFILES.PUBLISH_VERSION}
-            </Button>
-          ) : null}
-          <Button type="submit" disabled={props.saving}>
-            <Check size={14} /> {STUDIO_WEB_COPY.PROFILES.SAVE_POLICY}
-          </Button>
-        </div>
+        <StarterPromptsManager
+          prompts={props.starterPrompts}
+          onChange={props.onStarterPromptsChange}
+        />
+
+        <ProfilePolicyFooter
+          isNew={props.isNew}
+          isDirty={props.isDirty}
+          isPublished={props.isPublished}
+          canUpdateDraftInPlace={props.canUpdateDraftInPlace}
+          hasSelectedVersion={Boolean(props.selectedVersion)}
+          hasArchivedModel={hasArchivedModel}
+          saving={props.saving}
+          onDiscard={props.onDiscard}
+          onPublish={props.onPublish}
+          onSaveAndPublish={props.onSaveAndPublish}
+        />
       </form>
     </StudioPanel>
   );

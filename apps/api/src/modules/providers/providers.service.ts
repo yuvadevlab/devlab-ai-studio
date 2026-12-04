@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Logger } from "@yuva-devlab/logger";
 import type {
   UpdateProviderInput,
@@ -58,10 +58,27 @@ export class ProvidersService {
 
   async deleteProvider(slug: string) {
     const existing = await this.repository.findProviderBySlug(slug);
-    if (!existing) throw new NotFoundException(`Provider "${slug}" not found`);
+    if (!existing || existing.archivedAt) {
+      throw new NotFoundException(`Provider "${slug}" not found`);
+    }
 
-    this.logger.info(`[deleteProvider] Deleting provider "${slug}"`);
-    return this.repository.deleteProviderBySlug(slug);
+    const activeUsage = await this.repository.findActiveProfileUsingProvider(existing.id);
+    if (activeUsage) {
+      throw new BadRequestException(
+        `Cannot delete provider "${slug}" because its models are actively used by profile "${activeUsage.profileName}" (v${activeUsage.version}). Please reassign the profile first.`,
+      );
+    }
+
+    const hasHistory = await this.repository.hasHistoricalReferencesForProvider(existing.id);
+    if (hasHistory) {
+      this.logger.info(`[deleteProvider] Archiving provider "${slug}" (historical refs kept)`);
+      const archived = await this.repository.archiveProviderBySlug(slug, existing.id);
+      return { ...archived, archived: true };
+    }
+
+    this.logger.info(`[deleteProvider] Hard-deleting unused provider "${slug}"`);
+    const deleted = await this.repository.deleteProviderBySlug(slug);
+    return { ...deleted, archived: false };
   }
 
   listModels() {
@@ -76,9 +93,28 @@ export class ProvidersService {
 
   async deleteModel(id: string) {
     const existing = await this.repository.findModelById(id);
-    if (!existing) throw new NotFoundException(`Model "${id}" not found`);
+    if (!existing || existing.archivedAt) {
+      throw new NotFoundException(`Model "${id}" not found`);
+    }
 
-    this.logger.info(`[deleteModel] Deleting model "${existing.modelId}"`);
-    return this.repository.deleteModelById(id);
+    const activeUsage = await this.repository.findActiveProfileUsingModel(id);
+    if (activeUsage) {
+      throw new BadRequestException(
+        `Cannot delete model "${existing.displayName}" because it is actively used by profile "${activeUsage.profileName}" (v${activeUsage.version}). Please reassign the profile first.`,
+      );
+    }
+
+    const hasHistory = await this.repository.hasHistoricalReferencesForModel(id);
+    if (hasHistory) {
+      this.logger.info(
+        `[deleteModel] Archiving model "${existing.modelId}" (historical refs kept)`,
+      );
+      const archived = await this.repository.archiveModelById(id);
+      return { ...archived, archived: true };
+    }
+
+    this.logger.info(`[deleteModel] Hard-deleting unused model "${existing.modelId}"`);
+    const deleted = await this.repository.deleteModelById(id);
+    return { ...deleted, archived: false };
   }
 }

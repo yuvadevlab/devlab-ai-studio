@@ -5,7 +5,12 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { AuthQueryParamKey, AuthStorageKey } from "@/constants/auth.constants";
+import {
+  AuthErrorCode,
+  AuthPrompt,
+  AuthQueryParamKey,
+  AuthStorageKey,
+} from "@/constants/auth.constants";
 import { buildPortalLoginUrl } from "@/constants/routes.constants";
 import { STUDIO_SITE_CONFIG } from "@/constants/seo.constants";
 import { isJwtExpired } from "@/lib/jwt";
@@ -46,8 +51,8 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(
         buildPortalLoginUrl({
           redirectUrl: cleanUrl.toString(),
-          error: "session_expired",
-          prompt: "login",
+          error: AuthErrorCode.SESSION_EXPIRED,
+          prompt: AuthPrompt.LOGIN,
         }),
       );
     }
@@ -79,8 +84,8 @@ export function middleware(request: NextRequest) {
     const response = NextResponse.redirect(
       buildPortalLoginUrl({
         redirectUrl: request.url,
-        error: cookieToken ? "session_expired" : undefined,
-        prompt: cookieToken ? "login" : undefined,
+        error: cookieToken ? AuthErrorCode.SESSION_EXPIRED : undefined,
+        prompt: cookieToken ? AuthPrompt.LOGIN : undefined,
       }),
     );
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
