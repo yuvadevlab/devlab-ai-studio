@@ -116,5 +116,5 @@ jobs:
             --max-instances 2 \
             --cpu-throttling \
             --concurrency 80 \
-            --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;DATABASE_URL=${{ env.DB_URL }};;DEVLAB_PORTAL_API_URL=${{ env.PORTAL_API }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;STUDIO_ENCRYPTION_KEY=${{ secrets.STUDIO_ENCRYPTION_KEY }};;CORS_ALLOWED_ORIGINS=${{ env.CORS }}" \
+            --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;DATABASE_URL=${{ env.DB_URL }};;DEVLAB_PORTAL_API_URL=${{ env.PORTAL_API }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;MASTER_KEY_HEX=${{ secrets.STUDIO_ENCRYPTION_KEY }};;CORS_ALLOWED_ORIGINS=${{ env.CORS }}" \
             --quiet
