@@ -1,4 +1,5 @@
-name: Deploy Studio Gateway
+name: 🚢 Deploy Studio Gateway
+run-name: "🚢 Deploy Studio Gateway [${{ github.ref_name == 'main' && 'PROD' || 'DEV' }}] — ${{ github.ref_name }}"
 
 on:
   push:

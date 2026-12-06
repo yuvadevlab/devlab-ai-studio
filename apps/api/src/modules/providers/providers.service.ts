@@ -5,6 +5,7 @@ import type {
   UpsertModelInput,
   UpsertProviderInput,
 } from "@devlab-ai-studio/validation";
+import { isPlatformAdmin, type StudioRequestUser } from "../../common/auth/studio-roles";
 import { CryptoService } from "../../common/crypto/crypto.service";
 import { ProvidersRepository } from "./providers.repository";
 
@@ -17,9 +18,15 @@ export class ProvidersService {
     private readonly crypto: CryptoService,
   ) {}
 
-  listProviders() {
+  async listProviders(user?: StudioRequestUser) {
     this.logger.info("[listProviders] Fetching configured LLM providers");
-    return this.repository.findAllProviders();
+    const providers = await this.repository.findAllProviders();
+    if (isPlatformAdmin(user)) {
+      return providers;
+    }
+    return providers
+      .filter((provider) => provider.isActive)
+      .map((provider) => ({ ...provider, keyMask: null }));
   }
 
   upsertProvider(input: UpsertProviderInput) {

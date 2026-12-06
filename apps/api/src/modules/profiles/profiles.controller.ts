@@ -11,6 +11,9 @@ import {
   type PublishProfileVersionInput,
   type UpdateProfileVersionInput,
 } from "@devlab-ai-studio/validation";
+import { CurrentStudioUser } from "../../common/auth/current-user.decorator";
+import { Roles } from "../../common/auth/roles.decorator";
+import { StudioRole, type StudioRequestUser } from "../../common/auth/studio-roles";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { ProfilesService } from "./profiles.service";
 
@@ -21,54 +24,68 @@ export class ProfilesController {
 
   @Get()
   @ApiOperation({ summary: "List AI profiles and recent versions for a consumer app" })
-  listProfiles(@Param("appSlug") appSlug: string) {
-    return this.profilesService.listProfiles(appSlug);
+  listProfiles(@Param("appSlug") appSlug: string, @CurrentStudioUser() user?: StudioRequestUser) {
+    return this.profilesService.listProfiles(appSlug, user);
   }
 
   @Post()
+  @Roles(StudioRole.SUPER_ADMIN, StudioRole.ADMIN, StudioRole.DEVELOPER, StudioRole.OPERATOR)
   @ApiOperation({ summary: "Create a new immutable AI profile version (and optionally publish)" })
   createProfileVersion(
     @Param("appSlug") appSlug: string,
     @Body(new ZodValidationPipe(createProfileVersionSchema)) body: CreateProfileVersionInput,
+    @CurrentStudioUser() user?: StudioRequestUser,
   ) {
-    return this.profilesService.createProfileVersion(appSlug, body);
+    return this.profilesService.createProfileVersion(appSlug, body, user);
   }
 
   @Patch(`:profileSlug/${StudioApiRoute.PROFILE_VERSIONS}/:versionId`)
+  @Roles(StudioRole.SUPER_ADMIN, StudioRole.ADMIN, StudioRole.DEVELOPER, StudioRole.OPERATOR)
   @ApiOperation({ summary: "Update an unpublished draft AI profile version in place" })
   updateProfileVersion(
     @Param("appSlug") appSlug: string,
     @Param("profileSlug") profileSlug: string,
     @Param("versionId") versionId: string,
     @Body(new ZodValidationPipe(updateProfileVersionSchema)) body: UpdateProfileVersionInput,
+    @CurrentStudioUser() user?: StudioRequestUser,
   ) {
-    return this.profilesService.updateProfileVersion(appSlug, profileSlug, versionId, body);
+    return this.profilesService.updateProfileVersion(appSlug, profileSlug, versionId, body, user);
   }
 
   @Patch(`:profileSlug/${StudioApiRoute.PROFILE_PUBLISH}`)
+  @Roles(StudioRole.SUPER_ADMIN, StudioRole.ADMIN, StudioRole.DEVELOPER, StudioRole.OPERATOR)
   @ApiOperation({ summary: "Publish or roll back a profile to a specific immutable version" })
   publishVersion(
     @Param("appSlug") appSlug: string,
     @Param("profileSlug") profileSlug: string,
     @Body(new ZodValidationPipe(publishProfileVersionSchema)) body: PublishProfileVersionInput,
+    @CurrentStudioUser() user?: StudioRequestUser,
   ) {
-    return this.profilesService.publishVersion(appSlug, profileSlug, body);
+    return this.profilesService.publishVersion(appSlug, profileSlug, body, user);
   }
 
   @Get(":profileSlug/starter-prompts")
   @ApiOperation({
     summary: "Get public starter prompts for a profile without exposing provider keys or prompts",
   })
-  getStarterPrompts(@Param("appSlug") appSlug: string, @Param("profileSlug") profileSlug: string) {
-    return this.profilesService.getStarterPrompts(appSlug, profileSlug);
+  getStarterPrompts(
+    @Param("appSlug") appSlug: string,
+    @Param("profileSlug") profileSlug: string,
+    @CurrentStudioUser() user?: StudioRequestUser,
+  ) {
+    return this.profilesService.getStarterPrompts(appSlug, profileSlug, user);
   }
 
   @Get(`:profileSlug/${StudioApiRoute.PROFILE_RESOLVE}`)
   @ApiOperation({
     summary: "Resolve effective model, fallback chain, and clamped policy for a profile via GET",
   })
-  resolveProfileGet(@Param("appSlug") appSlug: string, @Param("profileSlug") profileSlug: string) {
-    return this.profilesService.resolveProfile(appSlug, profileSlug);
+  resolveProfileGet(
+    @Param("appSlug") appSlug: string,
+    @Param("profileSlug") profileSlug: string,
+    @CurrentStudioUser() user?: StudioRequestUser,
+  ) {
+    return this.profilesService.resolveProfile(appSlug, profileSlug, undefined, user);
   }
 
   @Post(`:profileSlug/${StudioApiRoute.PROFILE_RESOLVE}`)
@@ -79,7 +96,8 @@ export class ProfilesController {
     @Param("appSlug") appSlug: string,
     @Param("profileSlug") profileSlug: string,
     @Body(new ZodValidationPipe(resolveProfileOverridesSchema)) overrides?: AppAiPolicyOverrides,
+    @CurrentStudioUser() user?: StudioRequestUser,
   ) {
-    return this.profilesService.resolveProfile(appSlug, profileSlug, overrides);
+    return this.profilesService.resolveProfile(appSlug, profileSlug, overrides, user);
   }
 }

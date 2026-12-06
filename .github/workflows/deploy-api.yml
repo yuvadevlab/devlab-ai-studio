@@ -1,4 +1,5 @@
-name: Deploy Studio API
+name: 🚢 Deploy Studio API
+run-name: "🚢 Deploy Studio API [${{ github.ref_name == 'main' && 'PROD' || 'DEV' }}] — ${{ github.ref_name }}"
 
 on:
   push:

@@ -36,12 +36,14 @@ model Provider {
   encryptedApiKey String?        @map("encrypted_api_key")
   keyMask         String?        @map("key_mask")
   isActive        Boolean        @default(true) @map("is_active")
+  tenantId        String?        @map("tenant_id")
   archivedAt      DateTime?      @map("archived_at")
   createdAt       DateTime       @default(now()) @map("created_at")
   updatedAt       DateTime       @updatedAt @map("updated_at")
   models          ModelCatalog[]
   attempts        LlmAttempt[]
 
+  @@index([tenantId])
   @@map("providers")
 }
 
@@ -78,12 +80,14 @@ model ConsumerApp {
   mcpEndpointUrl   String?        @map("mcp_endpoint_url")
   monthlyBudgetUsd Decimal        @default(25) @map("monthly_budget_usd") @db.Decimal(12, 4)
   isActive         Boolean        @default(true) @map("is_active")
+  tenantId         String?        @map("tenant_id")
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
   profiles         AiProfile[]
   conversations    Conversation[]
   runs             AgentRun[]
 
+  @@index([tenantId])
   @@map("consumer_apps")
 }
 
@@ -190,6 +194,8 @@ model AgentRun {
 
   @@index([appId, createdAt])
   @@index([profileId, profileVersion])
+  @@index([userId, createdAt])
+  @@index([conversationId])
   @@map("agent_runs")
 }
 
@@ -209,8 +215,8 @@ model LlmAttempt {
   costUsd      Decimal       @default(0) @map("cost_usd") @db.Decimal(12, 6)
   createdAt    DateTime      @default(now()) @map("created_at")
   run          AgentRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
-  provider     Provider      @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  model        ModelCatalog  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  provider     Provider      @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  model        ModelCatalog  @relation(fields: [modelId], references: [id], onDelete: Restrict)
 
   @@index([runId])
   @@map("llm_attempts")
@@ -253,7 +259,6 @@ model AgentRunEvent {
   run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@unique([runId, seq])
-  @@index([runId, seq])
   @@map("agent_run_events")
 }
 
@@ -271,6 +276,6 @@ model AgentRunAction {
   createdAt       DateTime  @default(now()) @map("created_at")
   run             AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
 
-  @@index([runId])
+  @@index([runId, status])
   @@map("agent_run_actions")
 }

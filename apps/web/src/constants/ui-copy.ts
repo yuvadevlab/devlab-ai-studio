@@ -43,6 +43,9 @@ export const STUDIO_WEB_COPY = {
     CREATE: "Create",
     PUBLISH: "Publish",
     DELETE: "Delete",
+    ACCESS_DENIED_TITLE: "Admin access required",
+    ACCESS_DENIED_DESC:
+      "Only ecosystem administrators can manage global LLM providers and API keys.",
     EDIT: "Edit",
     LOADING: "Loading studio data...",
     NO_DATA: "No records found",

@@ -2,8 +2,10 @@
 
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useDevLabAuth } from "@yuva-devlab/auth-client";
 import { StudioStorageKey } from "@/constants/routes.constants";
 import { ActiveAppContext } from "@/lib/active-app";
+import { isJwtExpired } from "@/lib/jwt";
 import { fetchApps } from "@/lib/studio-api";
 
 const STORAGE_EVENT = "devlab-active-app-change";
@@ -26,11 +28,14 @@ function getServerSlug(): string {
 }
 
 export function ActiveAppProvider({ children }: { children: ReactNode }) {
+  const { isAuthenticated, token } = useDevLabAuth();
+  const hasValidToken = Boolean(isAuthenticated && token && !isJwtExpired(token));
   const storedSlug = useSyncExternalStore(subscribeToStorage, getStoredSlug, getServerSlug);
 
   const { data: apps = [], isLoading } = useQuery({
     queryKey: ["studio", "apps"],
     queryFn: fetchApps,
+    enabled: hasValidToken,
     retry: 1,
   });
 

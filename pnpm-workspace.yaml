@@ -16,3 +16,7 @@ minimumReleaseAgeExclude:
   - "@yuva-devlab/ui@5.0.0 || 5.1.0"
   - "@yuva-devlab/agent-protocol@0.2.0 || 0.4.0"
   - "@yuva-devlab/agent-core@0.3.0 || 0.3.2"
+
+overrides:
+  "@yuva-devlab/auth-client": link:../devlab-shared/packages/auth-client
+  "@yuva-devlab/auth-server": link:../devlab-shared/packages/auth-server

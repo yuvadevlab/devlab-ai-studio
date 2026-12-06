@@ -10,6 +10,7 @@ import {
   type ResolvedProfileResponse,
   type UpdateProfileVersionInput,
 } from "@devlab-ai-studio/validation";
+import { assertTenantAccess, type StudioRequestUser } from "../../common/auth/studio-roles";
 import { CryptoService } from "../../common/crypto/crypto.service";
 import { ProfilesRepository } from "./profiles.repository";
 
@@ -22,17 +23,26 @@ export class ProfilesService {
     private readonly crypto: CryptoService,
   ) {}
 
-  async listProfiles(appSlug: string) {
-    this.logger.info(`[listProfiles] Listing profiles for app "${appSlug}"`);
+  private async resolveAuthorizedApp(appSlug: string, user?: StudioRequestUser) {
     const app = await this.repository.findAppBySlug(appSlug);
     if (!app) throw new NotFoundException(`Consumer app "${appSlug}" not found`);
+    assertTenantAccess(user, app.tenantId, `consumer app "${appSlug}"`);
+    return app;
+  }
+
+  async listProfiles(appSlug: string, user?: StudioRequestUser) {
+    this.logger.info(`[listProfiles] Listing profiles for app "${appSlug}"`);
+    const app = await this.resolveAuthorizedApp(appSlug, user);
     return this.repository.findProfilesByAppId(app.id);
   }
 
-  async createProfileVersion(appSlug: string, input: CreateProfileVersionInput) {
+  async createProfileVersion(
+    appSlug: string,
+    input: CreateProfileVersionInput,
+    user?: StudioRequestUser,
+  ) {
     this.logger.info(`[createProfileVersion] Creating version for "${appSlug}/${input.slug}"`);
-    const app = await this.repository.findAppBySlug(appSlug);
-    if (!app) throw new NotFoundException(`Consumer app "${appSlug}" not found`);
+    const app = await this.resolveAuthorizedApp(appSlug, user);
     return this.repository.createProfileVersion(app.id, input);
   }
 
@@ -41,12 +51,12 @@ export class ProfilesService {
     profileSlug: string,
     versionId: string,
     input: UpdateProfileVersionInput,
+    user?: StudioRequestUser,
   ) {
     this.logger.info(
       `[updateProfileVersion] Updating "${appSlug}/${profileSlug}" version ${versionId}`,
     );
-    const app = await this.repository.findAppBySlug(appSlug);
-    if (!app) throw new NotFoundException(`Consumer app "${appSlug}" not found`);
+    const app = await this.resolveAuthorizedApp(appSlug, user);
 
     const profile = await this.repository.findProfileWithVersions(app.id, profileSlug);
     if (!profile) {
@@ -67,12 +77,16 @@ export class ProfilesService {
     return this.repository.updateProfileVersion(profile.id, versionId, input);
   }
 
-  async publishVersion(appSlug: string, profileSlug: string, input: PublishProfileVersionInput) {
+  async publishVersion(
+    appSlug: string,
+    profileSlug: string,
+    input: PublishProfileVersionInput,
+    user?: StudioRequestUser,
+  ) {
     this.logger.info(
       `[publishVersion] Publishing "${appSlug}/${profileSlug}" -> ${input.versionId}`,
     );
-    const app = await this.repository.findAppBySlug(appSlug);
-    if (!app) throw new NotFoundException(`Consumer app "${appSlug}" not found`);
+    const app = await this.resolveAuthorizedApp(appSlug, user);
 
     const profile = await this.repository.findProfileWithVersions(app.id, profileSlug);
     if (!profile) {
@@ -106,9 +120,9 @@ export class ProfilesService {
   async getStarterPrompts(
     appSlug: string,
     profileSlug: string,
+    user?: StudioRequestUser,
   ): Promise<{ starterPrompts: ResolvedProfileResponse["starterPrompts"] }> {
-    const app = await this.repository.findAppBySlug(appSlug);
-    if (!app) throw new NotFoundException(`Consumer app "${appSlug}" not found`);
+    const app = await this.resolveAuthorizedApp(appSlug, user);
 
     const profile = await this.repository.findProfileWithVersions(app.id, profileSlug);
     if (!profile || profile.versions.length === 0) {
@@ -129,10 +143,10 @@ export class ProfilesService {
     appSlug: string,
     profileSlug: string,
     overrides?: AppAiPolicyOverrides,
+    user?: StudioRequestUser,
   ): Promise<ResolvedProfileResponse> {
     this.logger.info(`[resolveProfile] Resolving "${appSlug}/${profileSlug}"`);
-    const app = await this.repository.findAppBySlug(appSlug);
-    if (!app) throw new NotFoundException(`Consumer app "${appSlug}" not found`);
+    const app = await this.resolveAuthorizedApp(appSlug, user);
 
     const profile = await this.repository.findProfileWithVersions(app.id, profileSlug);
     if (!profile || profile.versions.length === 0) {
