@@ -125,7 +125,7 @@ export const STUDIO_OPERATIONS_COPY = {
     FIELD_APP_KEY: "App Key (Optional)",
     FIELD_APP_KEY_PLACEHOLDER: "Uses your Portal session if blank",
     FIELD_SYSTEM_PROMPT: "System prompt (from profile)",
-    CONFIG_HINT: "Streams SSE events directly from the Studio AI Gateway.",
+    CONFIG_HINT: "Streams SSE events directly from the AI Studio Gateway.",
     CONVERSATION_TITLE: "Conversation",
     EMPTY_TITLE: "Start a conversation",
     EMPTY_DESC: "Select a profile and send a prompt to test live gateway streaming.",

@@ -30,11 +30,13 @@ import {
   formatSseFrame,
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
+import { loadGatewayConfig } from "../../config/gateway-config";
 import { GatewayService } from "./gateway.service";
 import type { McpRequestContext } from "./mcp-client.service";
 import { RunEventStoreService } from "./run-event-store.service";
 
 interface FastifyRawReply {
+  getHeaders?: () => Record<string, string | string[] | number | undefined>;
   raw: {
     writeHead: (statusCode: number, headers: Record<string, string>) => void;
     write: (chunk: string) => boolean;
@@ -43,8 +45,26 @@ interface FastifyRawReply {
   };
 }
 
-function buildSseHeaders(): Record<string, string> {
+function buildSseHeaders(reply: FastifyRawReply, requestOrigin?: string): Record<string, string> {
+  const merged: Record<string, string> = {};
+  const existing = reply.getHeaders?.() ?? {};
+  for (const [key, value] of Object.entries(existing)) {
+    if (value === undefined) continue;
+    merged[key.toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value);
+  }
+
+  // Ensure CORS headers survive raw.writeHead() even if Fastify's onSend hook hasn't run.
+  if (!merged["access-control-allow-origin"] && requestOrigin) {
+    const { corsOrigins } = loadGatewayConfig();
+    if (corsOrigins.includes(requestOrigin)) {
+      merged["access-control-allow-origin"] = requestOrigin;
+      merged["access-control-allow-credentials"] = "true";
+      merged["vary"] = "Origin";
+    }
+  }
+
   return {
+    ...merged,
     [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.SSE_CONTENT_TYPE,
     [HttpHeader.CACHE_CONTROL]: HttpHeaderValue.SSE_CACHE_CONTROL,
     [HttpHeader.CONNECTION]: HttpHeaderValue.KEEP_ALIVE,
@@ -79,7 +99,7 @@ export class GatewayController {
     );
 
     const mcpContext = this.extractMcpContext(headers);
-    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders());
+    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders(reply, headers.origin));
 
     const writeEvent = (event: AgentStreamEvent) => {
       reply.raw.write(formatSseFrame(event));
@@ -117,6 +137,7 @@ export class GatewayController {
   replayAndTailEvents(
     @Param("runId") runId: string,
     @Query("afterSeq") afterSeqRaw: string | undefined,
+    @Headers() headers: Record<string, string | undefined>,
     @Res() reply: FastifyRawReply,
   ): void {
     const run = this.runStore.getRun(runId);
@@ -125,7 +146,7 @@ export class GatewayController {
     }
 
     const afterSeq = afterSeqRaw ? Number.parseInt(afterSeqRaw, 10) || 0 : 0;
-    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders());
+    reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders(reply, headers.origin));
 
     const missed = this.runStore.getEventsAfter(runId, afterSeq);
     let alreadyDone = false;
