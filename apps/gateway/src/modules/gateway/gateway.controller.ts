@@ -16,6 +16,7 @@ import {
   Post,
   Query,
   Res,
+  UseGuards,
 } from "@nestjs/common";
 import {
   HttpHeader,
@@ -30,6 +31,7 @@ import {
   formatSseFrame,
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
+import { GatewayAuthGuard } from "../../common/auth/gateway-auth.guard";
 import { loadGatewayConfig } from "../../config/gateway-config";
 import { GatewayService } from "./gateway.service";
 import type { McpRequestContext } from "./mcp-client.service";
@@ -73,6 +75,7 @@ function buildSseHeaders(reply: FastifyRawReply, requestOrigin?: string): Record
 }
 
 @Controller(StudioApiRoute.GATEWAY)
+@UseGuards(GatewayAuthGuard)
 export class GatewayController {
   constructor(
     private readonly gatewayService: GatewayService,
@@ -93,11 +96,6 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    this.gatewayService.verifyAppKey(
-      appSlug,
-      headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
-    );
-
     const mcpContext = this.extractMcpContext(headers);
     reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders(reply, headers.origin));
 
@@ -122,10 +120,6 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    this.gatewayService.verifyAppKey(
-      appSlug,
-      headers[HttpHeader.AUTHORIZATION.toLowerCase()] ?? headers[HttpHeader.AUTHORIZATION],
-    );
 
     return this.gatewayService.startBackgroundRun(
       { ...parsed.data, appSlug },
