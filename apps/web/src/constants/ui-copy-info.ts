@@ -145,7 +145,7 @@ export const STUDIO_INFO_COPY = {
       {
         label: "Full Prompt",
         description:
-          "The exact instruction sent to the AI Gateway when the user clicks the chip. If empty, consumer apps fall back to their local defaults.",
+          "The exact instruction sent to the AI Studio Gateway when the user clicks the chip. If empty, consumer apps fall back to their local defaults.",
       },
     ],
   },
