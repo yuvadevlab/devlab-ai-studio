@@ -157,7 +157,12 @@ export class GatewayService {
         }
       }
 
-      if (!turnResult) break;
+      if (!turnResult) {
+        emit({ type: AgentStreamEventType.ERROR, error: lastError });
+        emit({ type: AgentStreamEventType.RUN_STATUS, runId, status: AgentExecutionStatus.FAILED });
+        emit({ type: AgentStreamEventType.DONE });
+        return;
+      }
 
       totalInputTokens += turnResult.inputTokens;
       totalOutputTokens += turnResult.outputTokens;
@@ -179,6 +184,7 @@ export class GatewayService {
           id: tc.id,
           type: "function",
           function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+          ...(tc.extraContent ? { extra_content: tc.extraContent } : {}),
         })),
       });
 
