@@ -5,8 +5,9 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 export class AppsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
+  findAll(tenantId?: string) {
     return this.prisma.client.consumerApp.findMany({
+      ...(tenantId !== undefined ? { where: { tenantId } } : {}),
       select: {
         id: true,
         slug: true,
@@ -15,6 +16,7 @@ export class AppsRepository {
         mcpEndpointUrl: true,
         monthlyBudgetUsd: true,
         isActive: true,
+        tenantId: true,
         createdAt: true,
       },
       orderBy: { name: "asc" },
@@ -46,6 +48,7 @@ export class AppsRepository {
     appKeyHash: string;
     mcpEndpointUrl?: string;
     monthlyBudgetUsd: number;
+    tenantId?: string | null;
   }) {
     return this.prisma.client.consumerApp.create({
       data,
@@ -57,6 +60,7 @@ export class AppsRepository {
         mcpEndpointUrl: true,
         monthlyBudgetUsd: true,
         isActive: true,
+        tenantId: true,
         createdAt: true,
       },
     });
@@ -71,6 +75,7 @@ export class AppsRepository {
       monthlyBudgetUsd?: number;
       isActive?: boolean;
       appKeyHash?: string;
+      tenantId?: string | null;
     },
   ) {
     return this.prisma.client.consumerApp.update({

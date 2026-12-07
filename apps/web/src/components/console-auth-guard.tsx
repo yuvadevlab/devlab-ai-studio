@@ -32,7 +32,7 @@ export function ConsoleAuthGuard({ initialToken = null, children }: ConsoleAuthG
   const validContextToken = token && !isJwtExpired(token) ? token : null;
   const validInitialToken = initialToken && !isJwtExpired(initialToken) ? initialToken : null;
   const activeToken = mounted
-    ? (validContextToken ?? readPortalToken() ?? validInitialToken)
+    ? (readPortalToken() ?? validContextToken ?? validInitialToken)
     : validInitialToken;
 
   useEffect(() => {

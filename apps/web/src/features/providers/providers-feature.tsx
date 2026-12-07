@@ -2,6 +2,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDevLabAuth } from "@yuva-devlab/auth-client";
 import {
   Button,
   ConfirmDialog,
@@ -24,12 +25,15 @@ import {
   upsertProvider,
   type StudioProvider,
 } from "@/lib/studio-api";
+import { isPlatformAdmin } from "@/lib/auth-roles";
 import { notifyStudioError } from "@/lib/studio-error";
 import { ProviderFormDrawer } from "./provider-drawers";
 import { ProvidersTable } from "./providers-table";
 
 /** Providers management feature with table view and slide-over drawer. */
 export function ProvidersFeature() {
+  const { user } = useDevLabAuth();
+  const isAdmin = isPlatformAdmin(user);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -45,11 +49,13 @@ export function ProvidersFeature() {
   const { data: providers = [], isLoading } = useQuery({
     queryKey: [StudioQueryKey.PROVIDERS],
     queryFn: fetchProviders,
+    enabled: isAdmin,
   });
 
   const { data: models = [] } = useQuery({
     queryKey: [StudioQueryKey.MODELS],
     queryFn: fetchModels,
+    enabled: isAdmin,
   });
 
   const saveProviderMutation = useMutation({
@@ -120,6 +126,20 @@ export function ProvidersFeature() {
       provider.baseUrl.toLowerCase().includes(term)
     );
   });
+
+  if (!isAdmin) {
+    return (
+      <div className="studio-page">
+        <StudioPanel title={STUDIO_WEB_COPY.PROVIDERS.TITLE}>
+          <EmptyState
+            icon={<Server size={19} />}
+            title={STUDIO_WEB_COPY.COMMON.ACCESS_DENIED_TITLE}
+            description={STUDIO_WEB_COPY.COMMON.ACCESS_DENIED_DESC}
+          />
+        </StudioPanel>
+      </div>
+    );
+  }
 
   return (
     <div className="studio-page">

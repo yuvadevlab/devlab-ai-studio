@@ -14,6 +14,7 @@ export interface PortalJwtClaims {
   name?: string;
   role?: string;
   roles?: string[];
+  apps?: string[];
   tenant_id?: string;
   tenantId?: string;
   tenant_slug?: string;
@@ -70,6 +71,7 @@ export function buildAuthUserFromToken(token: string): AuthUser | null {
     email,
     name,
     roles,
+    apps: Array.isArray(claims.apps) ? claims.apps : undefined,
     tenantId:
       typeof claims.tenant_id === "string"
         ? claims.tenant_id
