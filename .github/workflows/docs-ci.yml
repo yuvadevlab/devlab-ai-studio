@@ -3,10 +3,8 @@ name: "📚 Docs CI"
 on:
   pull_request:
     branches: [dev, main]
-    paths: ["**/*.md"]
   push:
     branches: [dev, main]
-    paths: ["**/*.md"]
 
 permissions:
   contents: read
