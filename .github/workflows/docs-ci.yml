@@ -1,0 +1,16 @@
+name: "📚 Docs CI"
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths: ["**/*.md"]
+  push:
+    branches: [dev, main]
+    paths: ["**/*.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  docs-quality:
+    uses: yuvadevlab/.github/.github/workflows/reusable-docs-ci.yml@main
