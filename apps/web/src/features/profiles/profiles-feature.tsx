@@ -1,10 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Show } from "@yuva-devlab/ui";
 import { Button, EmptyState, LoadingState, Plus, StudioPageHeader } from "@devlab-ai-studio/ui";
 import { StudioQueryKey } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
+import { useStudioAccess } from "@/lib/auth-roles";
 import { fetchApps, fetchModels, fetchProfiles } from "@/lib/studio-api";
 import { ProfileListPanel } from "./profile-list-panel";
 import { ProfilePolicyEditor } from "./profile-policy-editor";
@@ -12,6 +14,7 @@ import { useProfileEditor, type FeatureFlagKey } from "./use-profile-editor";
 
 /** Agent Profiles policy editor feature with versioned drafts and publishing. */
 export function ProfilesFeature() {
+  const { canWriteStudio: canWrite } = useStudioAccess();
   const { activeAppSlug } = useActiveApp();
   const { data: apps = [] } = useQuery({ queryKey: [StudioQueryKey.APPS], queryFn: fetchApps });
   const targetSlug = activeAppSlug || apps[0]?.slug || "";
@@ -36,9 +39,11 @@ export function ProfilesFeature() {
         title={STUDIO_WEB_COPY.PROFILES.TITLE}
         subtitle={STUDIO_WEB_COPY.PROFILES.SUBTITLE}
         action={
-          <Button onClick={editor.startNewProfile} disabled={!targetSlug}>
-            <Plus size={15} /> {STUDIO_WEB_COPY.PROFILES.NEW_CTA}
-          </Button>
+          <Show when={canWrite}>
+            <Button onClick={editor.startNewProfile} disabled={!targetSlug}>
+              <Plus size={15} /> {STUDIO_WEB_COPY.PROFILES.NEW_CTA}
+            </Button>
+          </Show>
         }
       />
 
@@ -60,6 +65,7 @@ export function ProfilesFeature() {
 
           <ProfilePolicyEditor
             isNew={editor.isNew}
+            readOnly={!canWrite}
             isDirty={editor.isDirty}
             isPublished={editor.isSelectedPublished}
             canUpdateDraftInPlace={editor.canUpdateDraftInPlace}

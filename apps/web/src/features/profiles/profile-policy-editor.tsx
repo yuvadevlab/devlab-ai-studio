@@ -15,6 +15,7 @@ import {
   Textarea,
 } from "@devlab-ai-studio/ui";
 import { STUDIO_INFO_COPY } from "@/constants/ui-copy-info";
+import { ReadOnlyBoundary, Show } from "@yuva-devlab/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type {
   StudioModel,
@@ -41,6 +42,7 @@ const FEATURE_KEYS = Object.keys(DEFAULT_AI_FEATURE_FLAGS) as FeatureFlagKey[];
 
 export interface ProfilePolicyEditorProps {
   isNew: boolean;
+  readOnly?: boolean;
   isDirty: boolean;
   isPublished: boolean;
   canUpdateDraftInPlace: boolean;
@@ -93,6 +95,7 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (props.readOnly) return;
     props.onSaveDraft();
   };
 
@@ -120,127 +123,133 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
       }
     >
       <form onSubmit={handleSubmit} className="studio-drawer-form">
-        <div className="studio-profile-grid">
-          <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_NAME}>
-            <Input
-              value={props.name}
-              required
-              onChange={(event) => props.onNameChange(event.target.value)}
-            />
-          </StudioFormField>
-          <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_SLUG}>
-            <Input
+        <ReadOnlyBoundary readOnly={props.readOnly}>
+          <div className="studio-profile-grid">
+            <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_NAME}>
+              <Input
+                value={props.name}
+                required
+                onChange={(event) => props.onNameChange(event.target.value)}
+              />
+            </StudioFormField>
+            <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_SLUG}>
+              <Input
+                className="studio-mono"
+                value={props.slug}
+                required
+                disabled={!props.isNew}
+                onChange={(event) => props.onSlugChange(event.target.value)}
+              />
+            </StudioFormField>
+          </div>
+
+          <TierModelsSelector
+            models={props.models}
+            primaryModelId={props.primaryModelId}
+            fastModelId={props.fastModelId}
+            qualityModelId={props.qualityModelId}
+            onPrimaryModelChange={props.onPrimaryModelChange}
+            onFastModelChange={props.onFastModelChange}
+            onQualityModelChange={props.onQualityModelChange}
+          />
+
+          <div className="studio-profile-grid">
+            <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_CREATIVITY}>
+              <div className="studio-preset-group">
+                {CREATIVITY_PRESETS.map((choice) => (
+                  <Button
+                    key={choice}
+                    type="button"
+                    size="sm"
+                    variant={props.preset === choice ? "default" : "ghost"}
+                    onClick={() => props.onPresetChange(choice)}
+                  >
+                    {choice}
+                  </Button>
+                ))}
+              </div>
+            </StudioFormField>
+            <StudioFormField
+              label={`${STUDIO_WEB_COPY.PROFILES.FIELD_MAX_TURNS}: ${props.maxTurns}`}
+            >
+              <Slider
+                min={1}
+                max={50}
+                step={1}
+                value={[props.maxTurns]}
+                onValueChange={([val]) => props.onMaxTurnsChange(val ?? 8)}
+              />
+            </StudioFormField>
+            <StudioFormField
+              label={`${STUDIO_WEB_COPY.PROFILES.FIELD_MAX_TOKENS}: ${props.maxTokens.toLocaleString()}`}
+            >
+              <Slider
+                min={256}
+                max={32768}
+                step={256}
+                value={[props.maxTokens]}
+                onValueChange={([val]) => props.onMaxTokensChange(val ?? 4096)}
+              />
+            </StudioFormField>
+          </div>
+
+          <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_SYSTEM_PROMPT}>
+            <Textarea
               className="studio-mono"
-              value={props.slug}
-              required
-              disabled={!props.isNew}
-              onChange={(event) => props.onSlugChange(event.target.value)}
+              value={props.systemPrompt}
+              onChange={(event) => props.onSystemPromptChange(event.target.value)}
             />
           </StudioFormField>
-        </div>
 
-        <TierModelsSelector
-          models={props.models}
-          primaryModelId={props.primaryModelId}
-          fastModelId={props.fastModelId}
-          qualityModelId={props.qualityModelId}
-          onPrimaryModelChange={props.onPrimaryModelChange}
-          onFastModelChange={props.onFastModelChange}
-          onQualityModelChange={props.onQualityModelChange}
-        />
+          <ResponseStyleEditor value={props.responseStyle} onChange={props.onResponseStyleChange} />
 
-        <div className="studio-profile-grid">
-          <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_CREATIVITY}>
-            <div className="studio-preset-group">
-              {CREATIVITY_PRESETS.map((choice) => (
-                <Button
-                  key={choice}
-                  type="button"
-                  size="sm"
-                  variant={props.preset === choice ? "default" : "ghost"}
-                  onClick={() => props.onPresetChange(choice)}
-                >
-                  {choice}
-                </Button>
+          <div className="studio-field">
+            <span className="studio-field-label">
+              <SlidersHorizontal size={12} aria-hidden="true" />
+              {STUDIO_WEB_COPY.PROFILES.FEATURE_FLAGS_TITLE}
+              <StudioInfoButton {...STUDIO_INFO_COPY.FEATURE_FLAGS} />
+            </span>
+            <div className="studio-feature-list">
+              {FEATURE_KEYS.map((key) => (
+                <div className="studio-feature-row" key={key}>
+                  <span>{key}</span>
+                  <Switch
+                    checked={props.featureFlags[key]}
+                    onCheckedChange={(checked) => props.onToggleFeature(key, checked)}
+                  />
+                </div>
               ))}
             </div>
-          </StudioFormField>
-          <StudioFormField label={`${STUDIO_WEB_COPY.PROFILES.FIELD_MAX_TURNS}: ${props.maxTurns}`}>
-            <Slider
-              min={1}
-              max={50}
-              step={1}
-              value={[props.maxTurns]}
-              onValueChange={([val]) => props.onMaxTurnsChange(val ?? 8)}
-            />
-          </StudioFormField>
-          <StudioFormField
-            label={`${STUDIO_WEB_COPY.PROFILES.FIELD_MAX_TOKENS}: ${props.maxTokens.toLocaleString()}`}
-          >
-            <Slider
-              min={256}
-              max={32768}
-              step={256}
-              value={[props.maxTokens]}
-              onValueChange={([val]) => props.onMaxTokensChange(val ?? 4096)}
-            />
-          </StudioFormField>
-        </div>
-
-        <StudioFormField label={STUDIO_WEB_COPY.PROFILES.FIELD_SYSTEM_PROMPT}>
-          <Textarea
-            className="studio-mono"
-            value={props.systemPrompt}
-            onChange={(event) => props.onSystemPromptChange(event.target.value)}
-          />
-        </StudioFormField>
-
-        <ResponseStyleEditor value={props.responseStyle} onChange={props.onResponseStyleChange} />
-
-        <div className="studio-field">
-          <span className="studio-field-label">
-            <SlidersHorizontal size={12} aria-hidden="true" />
-            {STUDIO_WEB_COPY.PROFILES.FEATURE_FLAGS_TITLE}
-            <StudioInfoButton {...STUDIO_INFO_COPY.FEATURE_FLAGS} />
-          </span>
-          <div className="studio-feature-list">
-            {FEATURE_KEYS.map((key) => (
-              <div className="studio-feature-row" key={key}>
-                <span>{key}</span>
-                <Switch
-                  checked={props.featureFlags[key]}
-                  onCheckedChange={(checked) => props.onToggleFeature(key, checked)}
-                />
-              </div>
-            ))}
           </div>
-        </div>
 
-        <FallbackModelsField
-          fallbacks={props.fallbacks}
-          modelMap={modelMap}
-          availableFallbacks={availableFallbacks}
-          onAddFallback={props.onAddFallback}
-          onRemoveFallback={props.onRemoveFallback}
-        />
+          <FallbackModelsField
+            fallbacks={props.fallbacks}
+            modelMap={modelMap}
+            availableFallbacks={availableFallbacks}
+            onAddFallback={props.onAddFallback}
+            onRemoveFallback={props.onRemoveFallback}
+          />
 
-        <StarterPromptsManager
-          prompts={props.starterPrompts}
-          onChange={props.onStarterPromptsChange}
-        />
+          <StarterPromptsManager
+            prompts={props.starterPrompts}
+            onChange={props.onStarterPromptsChange}
+          />
+        </ReadOnlyBoundary>
 
-        <ProfilePolicyFooter
-          isNew={props.isNew}
-          isDirty={props.isDirty}
-          isPublished={props.isPublished}
-          canUpdateDraftInPlace={props.canUpdateDraftInPlace}
-          hasSelectedVersion={Boolean(props.selectedVersion)}
-          hasArchivedModel={hasArchivedModel}
-          saving={props.saving}
-          onDiscard={props.onDiscard}
-          onPublish={props.onPublish}
-          onSaveAndPublish={props.onSaveAndPublish}
-        />
+        <Show when={!props.readOnly}>
+          <ProfilePolicyFooter
+            isNew={props.isNew}
+            isDirty={props.isDirty}
+            isPublished={props.isPublished}
+            canUpdateDraftInPlace={props.canUpdateDraftInPlace}
+            hasSelectedVersion={Boolean(props.selectedVersion)}
+            hasArchivedModel={hasArchivedModel}
+            saving={props.saving}
+            onDiscard={props.onDiscard}
+            onPublish={props.onPublish}
+            onSaveAndPublish={props.onSaveAndPublish}
+          />
+        </Show>
       </form>
     </StudioPanel>
   );
