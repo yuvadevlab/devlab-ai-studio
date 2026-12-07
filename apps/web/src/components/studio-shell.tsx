@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useDevLabAuth } from "@yuva-devlab/auth-client";
+import { AccessDeniedScreen, useDevLabAuth } from "@yuva-devlab/auth-client";
 import {
   Activity,
   AppWindow,
@@ -23,9 +23,14 @@ import {
   useTheme,
 } from "@devlab-ai-studio/ui";
 import { AuthPrompt } from "@/constants/auth.constants";
-import { buildPortalLoginUrl, StudioQueryKey, StudioWebRoute } from "@/constants/routes.constants";
+import {
+  buildPortalLoginUrl,
+  StudioQueryKey,
+  StudioWebDefaults,
+  StudioWebRoute,
+} from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
-import { isPlatformAdmin } from "@/lib/auth-roles";
+import { hasAppAccess, isPlatformAdmin } from "@/lib/auth-roles";
 import { useActiveApp } from "@/lib/active-app";
 import { fetchAnalyticsSummary, fetchApps, purgePortalSession } from "@/lib/studio-api";
 
@@ -54,11 +59,14 @@ export function StudioShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
-  const { user, logout } = useDevLabAuth();
+  const { user, isLoading: isAuthLoading, logout } = useDevLabAuth();
+  const hasStudioAccess =
+    !user || hasAppAccess(user, [StudioWebDefaults.PORTAL_APP_ID, "devlab-ai-studio", "ai-studio"]);
   const { activeAppSlug, setActiveAppSlug } = useActiveApp();
   const { data: apps = [] } = useQuery({
     queryKey: [StudioQueryKey.APPS],
     queryFn: fetchApps,
+    enabled: !isAuthLoading && Boolean(user) && hasStudioAccess,
   });
 
   const selectedApp = apps.find((app) => app.slug === activeAppSlug) ?? apps[0];
@@ -90,12 +98,24 @@ export function StudioShell({ children }: { children: ReactNode }) {
   const handleSignOut = () => {
     logout();
     purgePortalSession();
-    const returnUrl = typeof window !== "undefined" ? window.location.origin : StudioWebRoute.HOME;
+    const returnUrl =
+      typeof window !== "undefined" ? window.location.href : StudioWebRoute.OVERVIEW;
     window.location.href = buildPortalLoginUrl({
       redirectUrl: returnUrl,
       prompt: AuthPrompt.LOGIN,
     });
   };
+
+  if (!isAuthLoading && user && !hasStudioAccess) {
+    return (
+      <AccessDeniedScreen
+        appName={STUDIO_WEB_COPY.BRAND.NAME}
+        userEmail={user.email}
+        portalUrl={StudioWebDefaults.PORTAL_WEB_URL}
+        onSwitchAccount={handleSignOut}
+      />
+    );
+  }
 
   return (
     <div className="studio-layout">

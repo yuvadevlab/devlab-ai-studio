@@ -13,6 +13,7 @@ import {
   isPlatformAdmin,
   type StudioRequestUser,
 } from "../../common/auth/studio-roles";
+import { loadApiConfig } from "../../config/api-config";
 import { CryptoService } from "../../common/crypto/crypto.service";
 import { AppsRepository } from "./apps.repository";
 
@@ -25,16 +26,99 @@ export class AppsService {
     private readonly crypto: CryptoService,
   ) {}
 
-  listApps(user?: StudioRequestUser) {
+  async listApps(user?: StudioRequestUser, authHeader?: string) {
     this.logger.info("[listApps] Listing registered consumer apps");
     if (isPlatformAdmin(user)) {
-      return this.repository.findAll();
+      const apps = await this.repository.findAll();
+      if (apps.length === 0 && authHeader) {
+        const synced = await this.pullAppsFromPortal(authHeader, user);
+        if (synced > 0) return this.repository.findAll();
+      }
+      return apps;
     }
     const tenantId = extractTenantId(user);
     if (!tenantId) {
       return [];
     }
-    return this.repository.findAll(tenantId);
+    const apps = await this.repository.findAll(tenantId);
+    const allowedApps =
+      user && "apps" in user && Array.isArray(user.apps)
+        ? (user.apps as readonly string[])
+        : undefined;
+    const filterByAllowedApps = (items: typeof apps) => {
+      if (!allowedApps || allowedApps.includes("*")) return items;
+      return items.filter((item) => allowedApps.includes(item.slug));
+    };
+
+    if (apps.length === 0 && authHeader) {
+      const synced = await this.pullAppsFromPortal(authHeader, user);
+      if (synced > 0) return filterByAllowedApps(await this.repository.findAll(tenantId));
+    }
+    return filterByAllowedApps(apps);
+  }
+
+  async pullAppsFromPortal(authHeader: string, user?: StudioRequestUser): Promise<number> {
+    const portalUrl = loadApiConfig().portalApiUrl.replace(/\/+$/, "");
+    if (!portalUrl) return 0;
+
+    try {
+      const response = await fetch(`${portalUrl}/api/v1/apps`, {
+        headers: { Authorization: authHeader },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!response.ok) {
+        this.logger.warn(`[pullAppsFromPortal] Portal returned HTTP ${response.status}`);
+        return 0;
+      }
+      const payload = (await response.json()) as
+        | Array<{
+            appId?: string;
+            slug?: string;
+            name?: string;
+            isActive?: boolean;
+            tenantId?: string | null;
+          }>
+        | {
+            data?: Array<{
+              appId?: string;
+              slug?: string;
+              name?: string;
+              isActive?: boolean;
+              tenantId?: string | null;
+            }>;
+          };
+      const portalApps = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : [];
+
+      let synced = 0;
+      const fallbackOwner =
+        user && "email" in user && typeof user.email === "string"
+          ? user.email
+          : "portal-sync@yuvadevlab.com";
+      const fallbackTenantId = extractTenantId(user) ?? null;
+
+      for (const item of portalApps) {
+        const slug = (item.slug || item.appId || "").trim();
+        if (!slug) continue;
+        await this.syncFromPortal({
+          slug,
+          name: item.name?.trim() || slug,
+          ownerEmail: fallbackOwner,
+          isActive: item.isActive ?? true,
+          tenantId: item.tenantId !== undefined ? item.tenantId : fallbackTenantId,
+        });
+        synced += 1;
+      }
+
+      this.logger.info(`[pullAppsFromPortal] Synced ${synced} app(s) from Portal`);
+      return synced;
+    } catch (err) {
+      this.logger.warn(`[pullAppsFromPortal] Failed to pull apps: ${(err as Error).message}`);
+      return 0;
+    }
   }
 
   async createApp(input: CreateConsumerAppInput, user?: StudioRequestUser) {

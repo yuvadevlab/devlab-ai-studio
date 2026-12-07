@@ -8,6 +8,7 @@ export {
   DevLabUserRole as StudioUserRole,
   canManageWorkspaceResources as canManageAppsAndProfiles,
   extractUserRoles,
+  hasAppAccess,
   isPlatformAdmin,
   type RoleAwareUser,
 } from "@yuva-devlab/auth-client";

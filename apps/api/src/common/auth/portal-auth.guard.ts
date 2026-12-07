@@ -1,12 +1,13 @@
 import crypto from "node:crypto";
 import {
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
   type CanActivate,
   type ExecutionContext,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { JwksValidator, type JwtPayload } from "@yuva-devlab/auth-server";
+import { hasAppAccess, JwksValidator, type JwtPayload } from "@yuva-devlab/auth-server";
 import { HttpHeader, HttpHeaderValue, HttpMethod } from "@devlab-ai-studio/shared-types";
 import type { IncomingMessage } from "node:http";
 import { loadApiConfig } from "../../config/api-config";
@@ -14,9 +15,17 @@ import { IS_PUBLIC_KEY } from "./public.decorator";
 
 const PORTAL_M2M_CACHE_TTL_MS = 60_000;
 const PORTAL_KEY_PREFIX = "dlk_";
+const STUDIO_APP_ALIASES = ["devlab-ai-studio", "ai-studio"] as const;
+
+interface CachedM2mKey {
+  expiresAt: number;
+  tenantId?: string | null;
+  appId?: string;
+  scopes?: readonly string[];
+}
 
 interface AuthenticatedRequest extends IncomingMessage {
-  user?: JwtPayload | { m2m: true };
+  user?: JwtPayload | { m2m: true; tenant_id?: string; appId?: string; scopes?: readonly string[] };
 }
 
 /**
@@ -27,7 +36,7 @@ interface AuthenticatedRequest extends IncomingMessage {
 export class PortalAuthGuard implements CanActivate {
   private readonly portalApiUrl: string;
   private readonly validator: JwksValidator;
-  private readonly m2mCache = new Map<string, number>();
+  private readonly m2mCache = new Map<string, CachedM2mKey>();
 
   constructor(private readonly reflector: Reflector) {
     const { portalApiUrl } = loadApiConfig();
@@ -53,24 +62,38 @@ export class PortalAuthGuard implements CanActivate {
     }
 
     if (token.startsWith(PORTAL_KEY_PREFIX)) {
-      await this.verifyM2mKey(token);
-      request.user = { m2m: true };
+      const m2m = await this.verifyM2mKey(token);
+      request.user = {
+        m2m: true,
+        ...(m2m.tenantId ? { tenant_id: m2m.tenantId } : {}),
+        ...(m2m.appId ? { appId: m2m.appId } : {}),
+        ...(m2m.scopes ? { scopes: m2m.scopes } : {}),
+      };
       return true;
     }
 
+    let claims: JwtPayload;
     try {
-      request.user = await this.validator.verifyToken(token);
-      return true;
+      claims = await this.validator.verifyToken(token);
     } catch {
       throw new UnauthorizedException("Invalid or expired DevLab Portal session");
     }
+
+    if (!hasAppAccess(claims, STUDIO_APP_ALIASES)) {
+      throw new ForbiddenException(
+        "Access denied: You do not have permission for DevLab AI Studio",
+      );
+    }
+
+    request.user = claims;
+    return true;
   }
 
-  private async verifyM2mKey(token: string): Promise<void> {
+  private async verifyM2mKey(token: string): Promise<CachedM2mKey> {
     const hash = crypto.createHash("sha256").update(token).digest("hex");
-    const cachedExpiry = this.m2mCache.get(hash);
-    if (cachedExpiry && cachedExpiry > Date.now()) {
-      return;
+    const cached = this.m2mCache.get(hash);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached;
     }
 
     const res = await fetch(`${this.portalApiUrl}/api/v1/api-keys/validate`, {
@@ -85,13 +108,40 @@ export class PortalAuthGuard implements CanActivate {
 
     const payload = (await res.json()) as {
       valid?: boolean;
-      data?: { valid?: boolean };
+      appId?: string;
+      tenantId?: string | null;
+      scopes?: readonly string[];
+      data?: {
+        valid?: boolean;
+        appId?: string;
+        tenantId?: string | null;
+        scopes?: readonly string[];
+      };
     };
-    const isValid = payload.data?.valid ?? payload.valid ?? false;
-    if (!isValid) {
+    const body = payload.data ?? payload;
+    if (!body.valid) {
       throw new UnauthorizedException("Invalid or revoked Portal M2M API key");
     }
 
-    this.m2mCache.set(hash, Date.now() + PORTAL_M2M_CACHE_TTL_MS);
+    const keyScopes = body.scopes ?? [];
+    const hasStudioScope =
+      !body.appId ||
+      STUDIO_APP_ALIASES.includes(body.appId as (typeof STUDIO_APP_ALIASES)[number]) ||
+      keyScopes.includes("*") ||
+      STUDIO_APP_ALIASES.some(
+        (alias) => keyScopes.includes(alias) || keyScopes.includes(`${alias}:*`),
+      );
+    if (!hasStudioScope) {
+      throw new ForbiddenException("M2M API key is not authorized for DevLab AI Studio");
+    }
+
+    const entry: CachedM2mKey = {
+      expiresAt: Date.now() + PORTAL_M2M_CACHE_TTL_MS,
+      tenantId: body.tenantId,
+      appId: body.appId,
+      scopes: body.scopes,
+    };
+    this.m2mCache.set(hash, entry);
+    return entry;
   }
 }

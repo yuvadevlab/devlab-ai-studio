@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { StudioApiRoute } from "@devlab-ai-studio/shared-types";
 import {
@@ -24,8 +24,25 @@ export class AppsController {
   @ApiOperation({
     summary: "List registered consumer apps (scoped to caller tenant for non-admins)",
   })
-  listApps(@CurrentStudioUser() user?: StudioRequestUser) {
-    return this.appsService.listApps(user);
+  listApps(
+    @CurrentStudioUser() user?: StudioRequestUser,
+    @Headers("authorization") authHeader?: string,
+  ) {
+    return this.appsService.listApps(user, authHeader);
+  }
+
+  @Post("sync-portal")
+  @Roles(StudioRole.SUPER_ADMIN, StudioRole.ADMIN, StudioRole.DEVELOPER, StudioRole.OPERATOR)
+  @ApiOperation({ summary: "Pull and sync registered apps from DevLab Portal" })
+  async syncFromPortalCatalog(
+    @CurrentStudioUser() user?: StudioRequestUser,
+    @Headers("authorization") authHeader?: string,
+  ) {
+    const syncedCount = authHeader
+      ? await this.appsService.pullAppsFromPortal(authHeader, user)
+      : 0;
+    const apps = await this.appsService.listApps(user);
+    return { syncedCount, apps };
   }
 
   @Post()
