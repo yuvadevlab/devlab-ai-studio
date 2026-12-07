@@ -248,8 +248,8 @@ importers:
         specifier: ^0.3.2
         version: 0.3.2
       '@yuva-devlab/auth-server':
-        specifier: ^1.1.2
-        version: 1.1.2
+        specifier: ^1.3.0
+        version: 1.3.0
       '@yuva-devlab/logger':
         specifier: ^1.3.3
         version: 1.3.3
@@ -309,8 +309,8 @@ importers:
         specifier: ^0.4.0
         version: 0.4.0
       '@yuva-devlab/auth-server':
-        specifier: ^1.1.2
-        version: 1.1.2
+        specifier: ^1.3.0
+        version: 1.3.0
       '@yuva-devlab/logger':
         specifier: ^1.3.3
         version: 1.3.3
@@ -361,8 +361,8 @@ importers:
         specifier: ^5.101.1
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@yuva-devlab/auth-client':
-        specifier: ^1.3.2
-        version: 1.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^1.5.0
+        version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next:
         specifier: ^15.5.29
         version: 15.5.29(@babel/core@7.29.13(supports-color@8.1.1))(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2693,14 +2693,14 @@ packages:
   '@yuva-devlab/ai-client@0.4.0':
     resolution: {integrity: sha512-qkIULwogddErigi8VKDh7xNBGa6xHKiweMdo4LJ8b0r92VOV0OBXzh7LBoZEfhLPmHI+Tl9xoLVB2iuEfJmrHQ==}
 
-  '@yuva-devlab/auth-client@1.3.2':
-    resolution: {integrity: sha512-Fn2oASUsxSTQv58bW69VDxzGYeqtEA/BMGjk+o6VU+SHiYOoHJ98bJrBA6dGwX0Q26zuphJjUXAIm5fYXuzJDw==}
+  '@yuva-devlab/auth-client@1.5.0':
+    resolution: {integrity: sha512-KYTljtgoDaepPYdxG3OcO1rzq1p1MyBeUpnPD/mHK86lYvYHx+UMESLMa/uw8Se6u67k0lGkG54USrze935f4g==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
 
-  '@yuva-devlab/auth-server@1.1.2':
-    resolution: {integrity: sha512-PmCd6AB8WoaZMwL3maAby+yD/y+e20N1rAB92AFNPzK43/tKk2m69K2bQXzoY67VKnLhAJxVxG6pOOZ6jdTEvA==}
+  '@yuva-devlab/auth-server@1.3.0':
+    resolution: {integrity: sha512-u4IvfuEdt0jZqqxbwpQqXfzbU76bZqQlt/jRRtrunf/HBy0rmRD3SRYxs65yrQJaTK9hJNtUicWCPLgjB6sw7w==}
 
   '@yuva-devlab/errors@0.2.0':
     resolution: {integrity: sha512-eGunJ1eDbkGfEida3MJx9gaWRTeWjx/UPFUHUs+r7m++hkbShw4VKekaH5MMb7gIIc5sUmb4mESgir0TYnE30w==}
@@ -7911,7 +7911,7 @@ snapshots:
       '@yuva-devlab/resilience': 0.2.1
       zod: 3.25.76
 
-  '@yuva-devlab/auth-client@1.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@yuva-devlab/auth-client@1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@yuva-devlab/errors': 0.2.0
       '@yuva-devlab/logger': 1.3.3
@@ -7919,7 +7919,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@yuva-devlab/auth-server@1.1.2':
+  '@yuva-devlab/auth-server@1.3.0':
     dependencies:
       '@yuva-devlab/errors': 0.2.0
       '@yuva-devlab/logger': 1.3.3

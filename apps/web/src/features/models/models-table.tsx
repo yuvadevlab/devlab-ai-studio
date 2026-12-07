@@ -19,12 +19,19 @@ import type { StudioModel } from "@/lib/studio-api";
 export interface ModelsTableProps {
   models: StudioModel[];
   deleting: boolean;
+  canManage?: boolean;
   onEdit: (model: StudioModel) => void;
   onDelete: (id: string) => void;
 }
 
 /** Tabular catalog of registered models across providers with edit and delete icon actions. */
-export function ModelsTable({ models, deleting, onEdit, onDelete }: ModelsTableProps) {
+export function ModelsTable({
+  models,
+  deleting,
+  canManage = true,
+  onEdit,
+  onDelete,
+}: ModelsTableProps) {
   return (
     <div className="studio-table-wrap">
       <Table>
@@ -37,7 +44,7 @@ export function ModelsTable({ models, deleting, onEdit, onDelete }: ModelsTableP
             <TableHead>{STUDIO_WEB_COPY.MODELS.COL_INPUT_COST}</TableHead>
             <TableHead>{STUDIO_WEB_COPY.MODELS.COL_OUTPUT_COST}</TableHead>
             <TableHead>{STUDIO_WEB_COPY.MODELS.COL_STATUS}</TableHead>
-            <TableHead>{STUDIO_WEB_COPY.MODELS.COL_ACTIONS}</TableHead>
+            {canManage ? <TableHead>{STUDIO_WEB_COPY.MODELS.COL_ACTIONS}</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -73,27 +80,29 @@ export function ModelsTable({ models, deleting, onEdit, onDelete }: ModelsTableP
                   }
                 />
               </TableCell>
-              <TableCell>
-                <div className="studio-table-actions">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onEdit(model)}
-                    aria-label={`${STUDIO_WEB_COPY.COMMON.EDIT} ${model.displayName}`}
-                  >
-                    <Pencil size={14} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    disabled={deleting}
-                    onClick={() => onDelete(model.id)}
-                    aria-label={`${STUDIO_WEB_COPY.COMMON.DELETE} ${model.displayName}`}
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                </div>
-              </TableCell>
+              {canManage ? (
+                <TableCell>
+                  <div className="studio-table-actions">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onEdit(model)}
+                      aria-label={`${STUDIO_WEB_COPY.COMMON.EDIT} ${model.displayName}`}
+                    >
+                      <Pencil size={14} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled={deleting}
+                      onClick={() => onDelete(model.id)}
+                      aria-label={`${STUDIO_WEB_COPY.COMMON.DELETE} ${model.displayName}`}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </TableCell>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>

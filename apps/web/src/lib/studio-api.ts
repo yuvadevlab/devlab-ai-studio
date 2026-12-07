@@ -4,6 +4,7 @@
  * @module @devlab-ai-studio/web/lib/studio-api
  */
 
+import { handleUnauthorizedRedirect } from "@yuva-devlab/auth-client";
 import {
   buildStudioApiUrl,
   HttpHeader,
@@ -20,9 +21,9 @@ import type {
   UpsertModelInput,
   UpsertProviderInput,
 } from "@devlab-ai-studio/validation";
-import { AuthErrorCode, AuthPrompt } from "@/constants/auth.constants";
-import { buildPortalLoginUrl, StudioWebDefaults } from "@/constants/routes.constants";
-import { purgePortalSession, readPortalToken } from "./portal-session";
+import { StudioWebDefaults } from "@/constants/routes.constants";
+import { STUDIO_SITE_CONFIG } from "@/constants/seo.constants";
+import { readPortalToken } from "./portal-session";
 import { extractResponseError } from "./studio-error";
 import type {
   ApiEnvelope,
@@ -54,8 +55,6 @@ function getApiBaseUrl(): string {
   return process.env.NEXT_PUBLIC_STUDIO_API_URL || StudioWebDefaults.API_URL;
 }
 
-let isRedirectingToLogin = false;
-
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const token = readPortalToken();
   const response = await fetch(url, {
@@ -68,15 +67,12 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    if (response.status === 401 && typeof window !== "undefined" && !isRedirectingToLogin) {
-      isRedirectingToLogin = true;
-      purgePortalSession();
-      const loginUrl = buildPortalLoginUrl({
-        redirectUrl: window.location.href,
-        error: AuthErrorCode.SESSION_EXPIRED,
-        prompt: AuthPrompt.LOGIN,
+    if (response.status === 401) {
+      handleUnauthorizedRedirect({
+        appId: StudioWebDefaults.PORTAL_APP_ID,
+        portalWebUrl: StudioWebDefaults.PORTAL_WEB_URL,
+        publicRoutes: STUDIO_SITE_CONFIG.PUBLIC_ROUTES,
       });
-      window.location.href = loginUrl;
     }
     throw await extractResponseError(response);
   }

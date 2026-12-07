@@ -3,6 +3,7 @@
 import { useState, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDevLabAuth } from "@yuva-devlab/auth-client";
 import {
   Boxes,
   Button,
@@ -16,7 +17,6 @@ import {
   StudioSelectField,
   toast,
 } from "@devlab-ai-studio/ui";
-import { CATALOG_BOUNDS } from "@devlab-ai-studio/shared-types";
 import { StudioQueryKey, StudioWebDefaults, StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import {
@@ -26,14 +26,20 @@ import {
   upsertModel,
   type StudioModel,
 } from "@/lib/studio-api";
+import { isPlatformAdmin } from "@/lib/auth-roles";
 import { notifyStudioError } from "@/lib/studio-error";
 import { ModelFormDrawer } from "./model-drawer";
 import { ModelsTable } from "./models-table";
-
-const ALL_PROVIDERS_FILTER = "__all__";
+import {
+  ALL_PROVIDERS_FILTER,
+  filterStudioModels,
+  resolveModelDrawerDefaults,
+} from "./models.helpers";
 
 /** Model catalog screen displaying registered models, optionally scoped to a provider slug. */
 export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
+  const { user } = useDevLabAuth();
+  const isAdmin = isPlatformAdmin(user);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -102,26 +108,15 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
     : undefined;
 
   const openDrawer = (model?: StudioModel) => {
+    const defaults = resolveModelDrawerDefaults(model, providers, scopedProvider);
     setEditing(model ?? null);
-    setProviderId(model?.providerId ?? scopedProvider?.id ?? providers[0]?.id ?? "");
-    setModelId(model?.modelId ?? "");
-    setDisplayName(model?.displayName ?? "");
-    setContextWindow(String(model?.contextWindow ?? StudioWebDefaults.DEFAULT_MODEL_CONTEXT));
-    setCostIn(
-      String(
-        model?.inputCostPer1M && Number(model.inputCostPer1M) > 0
-          ? model.inputCostPer1M
-          : CATALOG_BOUNDS.DEFAULT_INPUT_COST_PER_1M,
-      ),
-    );
-    setCostOut(
-      String(
-        model?.outputCostPer1M && Number(model.outputCostPer1M) > 0
-          ? model.outputCostPer1M
-          : CATALOG_BOUNDS.DEFAULT_OUTPUT_COST_PER_1M,
-      ),
-    );
-    setIsDeprecated(model?.isDeprecated ?? false);
+    setProviderId(defaults.providerId);
+    setModelId(defaults.modelId);
+    setDisplayName(defaults.displayName);
+    setContextWindow(defaults.contextWindow);
+    setCostIn(defaults.costIn);
+    setCostOut(defaults.costOut);
+    setIsDeprecated(defaults.isDeprecated);
     setDrawerOpen(true);
   };
 
@@ -130,21 +125,11 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
     saveMutation.mutate();
   };
 
-  const filteredModels = models.filter((model) => {
-    if (providerSlug) {
-      const matchesSlug = model.provider?.slug === providerSlug;
-      const matchesId = scopedProvider ? model.providerId === scopedProvider.id : false;
-      if (!matchesSlug && !matchesId) return false;
-    } else if (providerFilter !== ALL_PROVIDERS_FILTER && model.providerId !== providerFilter) {
-      return false;
-    }
-    if (!search.trim()) return true;
-    const term = search.trim().toLowerCase();
-    return (
-      model.displayName.toLowerCase().includes(term) ||
-      model.modelId.toLowerCase().includes(term) ||
-      (model.provider?.name.toLowerCase().includes(term) ?? false)
-    );
+  const filteredModels = filterStudioModels(models, {
+    providerSlug,
+    scopedProvider,
+    providerFilter,
+    search,
   });
 
   return (
@@ -155,9 +140,11 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
         count={providerSlug ? filteredModels.length : models.length}
         subtitle={STUDIO_WEB_COPY.MODELS.SUBTITLE}
         action={
-          <Button onClick={() => openDrawer()} disabled={providers.length === 0}>
-            <Plus size={15} /> {STUDIO_WEB_COPY.MODELS.ADD_CTA}
-          </Button>
+          isAdmin ? (
+            <Button onClick={() => openDrawer()} disabled={providers.length === 0}>
+              <Plus size={15} /> {STUDIO_WEB_COPY.MODELS.ADD_CTA}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -205,7 +192,7 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
             title={STUDIO_WEB_COPY.MODELS.EMPTY_TITLE}
             description={STUDIO_WEB_COPY.MODELS.EMPTY_DESC}
             action={
-              providers.length > 0 ? (
+              isAdmin && providers.length > 0 ? (
                 <Button onClick={() => openDrawer()}>
                   <Plus size={14} /> {STUDIO_WEB_COPY.MODELS.ADD_CTA}
                 </Button>
@@ -216,6 +203,7 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
           <ModelsTable
             models={filteredModels}
             deleting={deleteMutation.isPending}
+            canManage={isAdmin}
             onEdit={openDrawer}
             onDelete={(id) => {
               const found = models.find((m) => m.id === id);
