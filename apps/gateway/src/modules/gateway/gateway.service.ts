@@ -39,10 +39,6 @@ export class GatewayService {
     private readonly toolRunner: GatewayToolRunnerService,
   ) {}
 
-  verifyAppKey(_appSlug: string, authorizationHeader?: string): void {
-    this.profileCache.verifyAppKey(authorizationHeader ?? "");
-  }
-
   startBackgroundRun(
     input: GatewayRunRequest & { appSlug: string },
     mcpContext: McpRequestContext,
