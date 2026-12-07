@@ -7,11 +7,11 @@
 
 ## 1. Modular Rulebook Index
 
-| Topic                         | Rulebook                                                                   | Primary Scope                                                    |
-| :---------------------------- | :------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| **Universal Core Invariants** | [`00-core-invariants.md`](file:///.agents/rules/00-core-invariants.md)     | Monorepo boundaries, 250-line rule, zero commits without consent |
-| **Backend API**               | [`02-backend-api.md`](file:///.agents/rules/02-backend-api.md)             | 5-layer NestJS + Fastify architecture, repositories, logging     |
-| **Testing Standards**         | [`04-testing-standards.md`](file:///.agents/rules/04-testing-standards.md) | Vitest, mock contracts, zero test side-effects                   |
+| Topic                         | Rulebook                                                           | Primary Scope                                                    |
+| :---------------------------- | :----------------------------------------------------------------- | :--------------------------------------------------------------- |
+| **Universal Core Invariants** | [`00-core-invariants.md`](.agents/rules/00-core-invariants.md)     | Monorepo boundaries, 250-line rule, zero commits without consent |
+| **Backend API**               | [`02-backend-api.md`](.agents/rules/02-backend-api.md)             | 5-layer NestJS + Fastify architecture, repositories, logging     |
+| **Testing Standards**         | [`04-testing-standards.md`](.agents/rules/04-testing-standards.md) | Vitest, mock contracts, zero test side-effects                   |
 
 ---
 
