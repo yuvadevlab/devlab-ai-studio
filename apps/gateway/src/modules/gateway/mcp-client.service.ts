@@ -127,10 +127,19 @@ export class McpClientService {
         throw new Error(`MCP server returned HTTP ${response.status}`);
       }
 
-      const payload = (await response.json()) as {
+      const rawPayload = (await response.json()) as {
         result?: T;
         error?: { code: number; message: string };
+        data?: {
+          jsonrpc?: string;
+          result?: T;
+          error?: { code: number; message: string };
+        };
       };
+      const payload =
+        rawPayload.data && typeof rawPayload.data === "object" && "jsonrpc" in rawPayload.data
+          ? rawPayload.data
+          : rawPayload;
       if (payload.error) {
         throw new Error(`MCP error (${payload.error.code}): ${payload.error.message}`);
       }
