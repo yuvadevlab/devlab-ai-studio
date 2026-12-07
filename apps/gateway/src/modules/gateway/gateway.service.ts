@@ -6,11 +6,7 @@
 
 import crypto from "node:crypto";
 import { Injectable } from "@nestjs/common";
-import {
-  CATALOG_BOUNDS,
-  StudioRunStatus,
-  TelemetryEventType,
-} from "@devlab-ai-studio/shared-types";
+import { StudioRunStatus, TelemetryEventType } from "@devlab-ai-studio/shared-types";
 import type { GatewayRunRequest, ResolvedModelTarget } from "@devlab-ai-studio/validation";
 import {
   AgentExecutionStatus,
@@ -21,12 +17,11 @@ import { Logger } from "@yuva-devlab/logger";
 import { ProfileCacheService } from "../../common/cache/profile-cache.service";
 import { TelemetryPublisherService } from "../../common/telemetry/telemetry-publisher.service";
 import { GatewayToolRunnerService, type GatewayEventSink } from "./gateway-tool-runner.service";
+import { buildGatewayUsageEvent } from "./gateway-usage.helper";
 import { executeToolAwareModelStream, type GatewayChatMessage } from "./llm-tool-stream.executor";
 import type { McpRequestContext } from "./mcp-client.service";
 import { compileResponseStyleDirective } from "./response-style.helper";
 import { RunEventStoreService } from "./run-event-store.service";
-
-const TOKENS_PER_MILLION = 1_000_000;
 
 @Injectable()
 export class GatewayService {
@@ -177,6 +172,18 @@ export class GatewayService {
       }
 
       totalToolCalls += turnResult.toolCalls.length;
+      emit(
+        buildGatewayUsageEvent({
+          totalInputTokens,
+          totalOutputTokens,
+          totalCachedTokens,
+          totalReasoningTokens,
+          usedTarget,
+          startedAt,
+          firstTtftMs,
+          totalToolCalls,
+        }).event,
+      );
       messages.push({
         role: "assistant",
         content: turnResult.text,
@@ -201,36 +208,19 @@ export class GatewayService {
       finalSuccess = true;
     }
 
-    const totalDurationMs = Date.now() - startedAt;
-    const effectiveInputRate = Math.max(
-      usedTarget.inputCostPer1M,
-      CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M,
-    );
-    const effectiveOutputRate = Math.max(
-      usedTarget.outputCostPer1M,
-      CATALOG_BOUNDS.MIN_PLATFORM_COST_PER_1M,
-    );
-    const costUsd =
-      (totalInputTokens / TOKENS_PER_MILLION) * effectiveInputRate +
-      (totalOutputTokens / TOKENS_PER_MILLION) * effectiveOutputRate;
+    const usageSummary = buildGatewayUsageEvent({
+      totalInputTokens,
+      totalOutputTokens,
+      totalCachedTokens,
+      totalReasoningTokens,
+      usedTarget,
+      startedAt,
+      firstTtftMs,
+      totalToolCalls,
+    });
 
     if (finalSuccess && !signal.aborted) {
-      emit({
-        type: AgentStreamEventType.USAGE,
-        tokensIn: totalInputTokens,
-        tokensOut: totalOutputTokens,
-        cachedTokens: totalCachedTokens,
-        reasoningTokens: totalReasoningTokens,
-        totalTokens: totalInputTokens + totalOutputTokens,
-        costUsd,
-        modelId: usedTarget.modelId,
-        provider: usedTarget.provider,
-        latencyMs: totalDurationMs,
-        ttftMs: firstTtftMs,
-        contextWindow: usedTarget.contextWindow,
-        contextUsedTokens: totalInputTokens,
-        toolCallCount: totalToolCalls,
-      });
+      emit(usageSummary.event);
       emit({
         type: AgentStreamEventType.RUN_STATUS,
         runId,
@@ -254,11 +244,11 @@ export class GatewayService {
         : finalSuccess
           ? StudioRunStatus.SUCCESS
           : StudioRunStatus.FAILED,
-      durationMs: totalDurationMs,
+      durationMs: usageSummary.durationMs,
       tokensIn: totalInputTokens,
       tokensOut: totalOutputTokens,
       reasoningTokens: totalReasoningTokens,
-      totalCostUsd: costUsd,
+      totalCostUsd: usageSummary.costUsd,
       errorCode: finalSuccess ? undefined : lastError.slice(0, 64),
     });
   }

@@ -96,7 +96,7 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    const mcpContext = this.extractMcpContext(headers);
+    const mcpContext = this.extractMcpContext(headers, parsed.data.conversationId);
     reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders(reply, headers.origin));
 
     const writeEvent = (event: AgentStreamEvent) => {
@@ -123,7 +123,7 @@ export class GatewayController {
 
     return this.gatewayService.startBackgroundRun(
       { ...parsed.data, appSlug },
-      this.extractMcpContext(headers),
+      this.extractMcpContext(headers, parsed.data.conversationId),
     );
   }
 
@@ -244,7 +244,10 @@ export class GatewayController {
     return { ok: true, runId, actionId, approved: false };
   }
 
-  private extractMcpContext(headers: Record<string, string | undefined>): McpRequestContext {
+  private extractMcpContext(
+    headers: Record<string, string | undefined>,
+    conversationId?: string,
+  ): McpRequestContext {
     return {
       authorization:
         headers["x-user-authorization"] ??
@@ -253,6 +256,7 @@ export class GatewayController {
       workspaceId: headers[HttpHeader.WORKSPACE_ID],
       requestId: headers[HttpHeader.REQUEST_ID],
       correlationId: headers[HttpHeader.CORRELATION_ID],
+      conversationId: conversationId ?? headers["x-conversation-id"],
     };
   }
 }
