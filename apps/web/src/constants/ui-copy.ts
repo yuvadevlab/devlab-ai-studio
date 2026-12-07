@@ -9,7 +9,7 @@ import { STUDIO_OPERATIONS_COPY } from "./ui-copy-ops";
 export const STUDIO_WEB_COPY = {
   BRAND: {
     NAME: "DevLab AI Studio",
-    TAGLINE: "Central AI Gateway & Control Plane",
+    TAGLINE: "Central AI Studio Gateway & Control Plane",
     NAME_PREFIX: "DevLab",
     NAME_ACCENT: "AI",
     BUILD_BADGE: "STUDIO",
