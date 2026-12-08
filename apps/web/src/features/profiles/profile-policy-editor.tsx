@@ -6,6 +6,8 @@ import type { ResponseStyleConfig } from "@devlab-ai-studio/validation";
 import {
   Button,
   Input,
+  ReadOnlyBoundary,
+  Show,
   Slider,
   SlidersHorizontal,
   StudioFormField,
@@ -15,7 +17,6 @@ import {
   Textarea,
 } from "@devlab-ai-studio/ui";
 import { STUDIO_INFO_COPY } from "@/constants/ui-copy-info";
-import { ReadOnlyBoundary, Show } from "@yuva-devlab/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type {
   StudioModel,

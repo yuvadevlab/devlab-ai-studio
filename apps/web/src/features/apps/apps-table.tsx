@@ -1,6 +1,5 @@
 "use client";
 
-import { Show } from "@yuva-devlab/ui";
 import {
   AppWindow,
   Button,
@@ -8,6 +7,7 @@ import {
   EmptyState,
   Pencil,
   Plus,
+  Show,
   StudioStatusPill,
   StudioStatusTone,
   Table,

@@ -3,7 +3,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Show } from "@yuva-devlab/ui";
 import {
   Boxes,
   Button,
@@ -12,6 +11,7 @@ import {
   LoadingState,
   Plus,
   SearchInput,
+  Show,
   StudioPageHeader,
   StudioPanel,
   StudioSelectField,

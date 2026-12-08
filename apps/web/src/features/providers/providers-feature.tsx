@@ -3,7 +3,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PermissionGate } from "@yuva-devlab/auth-client";
-import { Show } from "@yuva-devlab/ui";
 import {
   Button,
   ConfirmDialog,
@@ -12,6 +11,7 @@ import {
   Plus,
   SearchInput,
   Server,
+  Show,
   StudioPageHeader,
   StudioPanel,
   toast,

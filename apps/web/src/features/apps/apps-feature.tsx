@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Show } from "@yuva-devlab/ui";
 import {
   Button,
   ConfirmDialog,
@@ -10,6 +9,7 @@ import {
   Plus,
   SearchInput,
   SecretRevealCard,
+  Show,
   StudioPageHeader,
   StudioPanel,
   toast,

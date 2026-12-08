@@ -1,8 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Show } from "@yuva-devlab/ui";
-import { Button, EmptyState, LoadingState, Plus, StudioPageHeader } from "@devlab-ai-studio/ui";
+import {
+  Button,
+  EmptyState,
+  LoadingState,
+  Plus,
+  Show,
+  StudioPageHeader,
+} from "@devlab-ai-studio/ui";
 import { StudioQueryKey } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
