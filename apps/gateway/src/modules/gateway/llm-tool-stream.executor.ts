@@ -6,7 +6,12 @@
  */
 
 import type { ResolvedModelTarget } from "@devlab-ai-studio/validation";
-import { HttpHeader, HttpHeaderValue, HttpMethod } from "@devlab-ai-studio/shared-types";
+import {
+  HttpHeader,
+  HttpHeaderValue,
+  HttpMethod,
+  ProviderSlug,
+} from "@devlab-ai-studio/shared-types";
 import {
   GATEWAY_LIMITS,
   OpenAiProtocol,
@@ -142,7 +147,9 @@ export async function executeToolAwareModelStream(
       max_tokens: params.maxTokens,
       stream: true,
       stream_options: { include_usage: true },
-      ...(params.promptCacheKey ? { prompt_cache_key: params.promptCacheKey } : {}),
+      ...(target.provider.toLowerCase() === ProviderSlug.OPENAI && params.promptCacheKey
+        ? { prompt_cache_key: params.promptCacheKey }
+        : {}),
     }),
   });
 
