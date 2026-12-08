@@ -4,6 +4,8 @@
  * @module @devlab-ai-studio/web/constants/seo
  */
 
+import { StudioWebRoute } from "./routes.constants";
+
 export const STUDIO_SITE_CONFIG = {
   BASE_URL: process.env.NEXT_PUBLIC_APP_URL || "https://ai-studio-yuvadevlab.vercel.app",
   NAME: "DevLab AI Studio",
@@ -42,13 +44,5 @@ export const STUDIO_SITE_CONFIG = {
     "/privacy-policy",
     "/terms-of-service",
   ],
-  CONSOLE_ROUTES: [
-    "/overview",
-    "/providers",
-    "/models",
-    "/apps",
-    "/profiles",
-    "/telemetry",
-    "/playground",
-  ],
+  CONSOLE_ROUTES: Object.values(StudioWebRoute),
 } as const;

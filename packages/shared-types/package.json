@@ -27,6 +27,6 @@
     "typescript": "^5.9.2"
   },
   "dependencies": {
-    "@yuva-devlab/agent-protocol": "^0.4.0"
+    "@yuva-devlab/agent-protocol": "^0.4.1"
   }
 }

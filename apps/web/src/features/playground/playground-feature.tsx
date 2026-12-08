@@ -2,7 +2,11 @@
 
 import { useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AgentChatRole, GatewayStreamEventType } from "@devlab-ai-studio/shared-types";
+import {
+  AgentChatRole,
+  AgentStreamEventType,
+  GatewayStreamEventType,
+} from "@devlab-ai-studio/shared-types";
 import {
   Bot,
   Button,
@@ -10,7 +14,6 @@ import {
   EmptyState,
   Input,
   LoaderCircle,
-  Markdown,
   RotateCcw,
   Send,
   Sparkles,
@@ -20,18 +23,15 @@ import {
   StudioStatusPill,
   StudioStatusTone,
   Textarea,
-  UserRound,
 } from "@devlab-ai-studio/ui";
 import { StudioQueryKey, StudioWebDefaults } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
 import { notifyStudioError } from "@/lib/studio-error";
 import { fetchApps, fetchProfiles, streamGatewayRun } from "@/lib/studio-api";
+import { PlaygroundChatMessage, type PlaygroundChatMessageItem } from "./playground-chat-message";
 
-interface ChatMessage {
-  role: AgentChatRole;
-  content: string;
-}
+type ChatMessage = PlaygroundChatMessageItem;
 
 /** Gateway SSE Playground feature wired directly to the Data Plane streaming endpoint. */
 export function PlaygroundFeature() {
@@ -60,6 +60,7 @@ export function PlaygroundFeature() {
     const prompt = draft.trim();
     if (!prompt || streaming) return;
 
+    const priorHistory = messages.map((m) => ({ role: m.role, content: m.content }));
     setMessages((prev) => [
       ...prev,
       { role: AgentChatRole.USER, content: prompt },
@@ -74,6 +75,7 @@ export function PlaygroundFeature() {
         {
           appSlug: targetSlug || undefined,
           profileSlug: resolvedProfileSlug,
+          messages: priorHistory,
           prompt,
         },
         (sseEvent) => {
@@ -82,6 +84,9 @@ export function PlaygroundFeature() {
             content?: string;
             delta?: string;
             error?: string;
+            tokensIn?: number;
+            tokensOut?: number;
+            latencyMs?: number;
           };
           const textChunk =
             rawEvent.type === GatewayStreamEventType.TOKEN
@@ -101,12 +106,18 @@ export function PlaygroundFeature() {
               }
               return updated;
             });
+          } else if (rawEvent.type === AgentStreamEventType.USAGE) {
+            setUsage({
+              tokensIn: rawEvent.tokensIn ?? 0,
+              tokensOut: rawEvent.tokensOut ?? 0,
+              latencyMs: rawEvent.latencyMs ?? Date.now() - startedAt,
+            });
           } else if (sseEvent.type === GatewayStreamEventType.ERROR) {
             notifyStudioError(sseEvent.error);
           } else if (sseEvent.type === GatewayStreamEventType.DONE) {
             setUsage((prev) => ({
               ...prev,
-              latencyMs: Date.now() - startedAt,
+              latencyMs: prev.latencyMs || Date.now() - startedAt,
             }));
           }
         },
@@ -198,31 +209,11 @@ export function PlaygroundFeature() {
               />
             ) : (
               messages.map((message, index) => (
-                <article
+                <PlaygroundChatMessage
                   key={`${message.role}-${index}`}
-                  className={`studio-chat-message${message.role === AgentChatRole.USER ? " is-user" : ""}`}
-                >
-                  <div className="studio-mono">
-                    {message.role === AgentChatRole.USER ? (
-                      <UserRound size={12} />
-                    ) : (
-                      <Bot size={12} />
-                    )}{" "}
-                    {message.role === AgentChatRole.USER
-                      ? STUDIO_WEB_COPY.PLAYGROUND.ROLE_USER
-                      : STUDIO_WEB_COPY.PLAYGROUND.ROLE_ASSISTANT}
-                  </div>
-                  <div className="studio-chat-bubble">
-                    {message.role === AgentChatRole.ASSISTANT ? (
-                      <Markdown
-                        content={message.content}
-                        streaming={streaming && index === messages.length - 1}
-                      />
-                    ) : (
-                      message.content
-                    )}
-                  </div>
-                </article>
+                  message={message}
+                  isStreaming={streaming && index === messages.length - 1}
+                />
               ))
             )}
           </div>

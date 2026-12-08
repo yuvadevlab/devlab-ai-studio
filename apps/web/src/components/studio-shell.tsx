@@ -74,6 +74,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
     queryKey: [StudioQueryKey.ANALYTICS_SUMMARY, selectedApp?.slug ?? ""],
     queryFn: () => fetchAnalyticsSummary(selectedApp?.slug ?? ""),
     enabled: Boolean(selectedApp?.slug),
+    refetchInterval: StudioWebDefaults.TELEMETRY_REFETCH_MS,
   });
 
   const currentPage = pathname.startsWith(StudioWebRoute.MODELS)

@@ -22,7 +22,13 @@ function getGatewayBaseUrl(): string {
 }
 
 export async function streamGatewayRun(
-  params: { appKey?: string; appSlug?: string; profileSlug: string; prompt: string },
+  params: {
+    appKey?: string;
+    appSlug?: string;
+    profileSlug: string;
+    prompt: string;
+    messages?: Array<{ role: string; content: string }>;
+  },
   onEvent: (event: GatewayStreamEvent) => void,
 ): Promise<void> {
   const url = buildStudioApiUrl(
@@ -44,7 +50,7 @@ export async function streamGatewayRun(
       ...(params.appSlug ? { appSlug: params.appSlug } : {}),
       profileSlug: params.profileSlug,
       prompt: params.prompt,
-      messages: [{ role: LlmRole.USER, content: params.prompt }],
+      messages: params.messages ?? [{ role: LlmRole.USER, content: params.prompt }],
     }),
   });
 

@@ -8,14 +8,18 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { hasAppAccess, JwksValidator, type JwtPayload } from "@yuva-devlab/auth-server";
-import { HttpHeader, HttpHeaderValue, HttpMethod } from "@devlab-ai-studio/shared-types";
+import {
+  CRYPTO_CONSTANTS,
+  HttpHeader,
+  HttpHeaderValue,
+  HttpMethod,
+  PortalApiRoute,
+  SERVER_DEFAULTS,
+  STUDIO_CONFIG,
+} from "@devlab-ai-studio/shared-types";
 import type { IncomingMessage } from "node:http";
 import { loadApiConfig } from "../../config/api-config";
 import { IS_PUBLIC_KEY } from "./public.decorator";
-
-const PORTAL_M2M_CACHE_TTL_MS = 60_000;
-const PORTAL_KEY_PREFIX = "dlk_";
-const STUDIO_APP_ALIASES = ["devlab-ai-studio", "ai-studio"] as const;
 
 interface CachedM2mKey {
   expiresAt: number;
@@ -61,7 +65,7 @@ export class PortalAuthGuard implements CanActivate {
       throw new UnauthorizedException("Missing DevLab Portal authorization token");
     }
 
-    if (token.startsWith(PORTAL_KEY_PREFIX)) {
+    if (token.startsWith(CRYPTO_CONSTANTS.PORTAL_KEY_PREFIX)) {
       const m2m = await this.verifyM2mKey(token);
       request.user = {
         m2m: true,
@@ -79,7 +83,7 @@ export class PortalAuthGuard implements CanActivate {
       throw new UnauthorizedException("Invalid or expired DevLab Portal session");
     }
 
-    if (!hasAppAccess(claims, STUDIO_APP_ALIASES)) {
+    if (!hasAppAccess(claims, STUDIO_CONFIG.APP_ALIASES)) {
       throw new ForbiddenException(
         "Access denied: You do not have permission for DevLab AI Studio",
       );
@@ -96,10 +100,10 @@ export class PortalAuthGuard implements CanActivate {
       return cached;
     }
 
-    const res = await fetch(`${this.portalApiUrl}/api/v1/api-keys/validate`, {
+    const res = await fetch(`${this.portalApiUrl}${PortalApiRoute.API_KEYS_VALIDATE}`, {
       method: HttpMethod.GET,
       headers: { [HttpHeader.AUTHORIZATION]: `${HttpHeaderValue.BEARER_PREFIX}${token}` },
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(SERVER_DEFAULTS.PORTAL_M2M_TIMEOUT_MS),
     });
 
     if (!res.ok) {
@@ -126,9 +130,9 @@ export class PortalAuthGuard implements CanActivate {
     const keyScopes = body.scopes ?? [];
     const hasStudioScope =
       !body.appId ||
-      STUDIO_APP_ALIASES.includes(body.appId as (typeof STUDIO_APP_ALIASES)[number]) ||
+      STUDIO_CONFIG.APP_ALIASES.includes(body.appId) ||
       keyScopes.includes("*") ||
-      STUDIO_APP_ALIASES.some(
+      STUDIO_CONFIG.APP_ALIASES.some(
         (alias) => keyScopes.includes(alias) || keyScopes.includes(`${alias}:*`),
       );
     if (!hasStudioScope) {
@@ -136,7 +140,7 @@ export class PortalAuthGuard implements CanActivate {
     }
 
     const entry: CachedM2mKey = {
-      expiresAt: Date.now() + PORTAL_M2M_CACHE_TTL_MS,
+      expiresAt: Date.now() + SERVER_DEFAULTS.PORTAL_M2M_CACHE_TTL_MS,
       tenantId: body.tenantId,
       appId: body.appId,
       scopes: body.scopes,

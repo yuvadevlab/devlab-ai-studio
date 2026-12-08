@@ -56,7 +56,7 @@ export function ProfilePolicyFooter({
         ) : null}
         <Button
           type="button"
-          disabled={saving || (!isDirty && !isNew && isPublished)}
+          disabled={saving || hasArchivedModel || (!isDirty && !isNew && isPublished)}
           onClick={onSaveAndPublish}
         >
           <Check size={14} /> {STUDIO_WEB_COPY.PROFILES.SAVE_AND_PUBLISH}

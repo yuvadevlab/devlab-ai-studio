@@ -63,6 +63,7 @@ export interface StudioProfileVersion {
   fastModelId?: string | null;
   qualityModelId?: string | null;
   fallbackModelIds: string[];
+  enabledToolNamespaces: string[];
   starterPrompts: StudioStarterPrompt[];
   creativityPreset: string;
   temperature: number;
@@ -102,13 +103,24 @@ export interface StudioRunAttempt {
   id: string;
   attemptIndex: number;
   isFallback: boolean;
+  ttftMs?: number | null;
   latencyMs: number;
   status: string;
+  errorCode?: string | null;
   tokensIn: number;
   tokensOut: number;
   costUsd: string | number;
   model?: { modelId: string; displayName: string };
   provider?: { slug: string; name: string };
+}
+
+export interface StudioToolExecution {
+  id: string;
+  toolName: string;
+  durationMs: number;
+  ok: boolean;
+  errorCode?: string | null;
+  createdAt: string;
 }
 
 export interface StudioAgentRun {
@@ -123,7 +135,11 @@ export interface StudioAgentRun {
   latencyMs?: number;
   tokensIn: number;
   tokensOut: number;
+  cachedTokens: number;
+  ttftMs?: number | null;
   totalCostUsd: string | number;
+  errorCode?: string | null;
   createdAt: string;
   attempts?: StudioRunAttempt[];
+  toolExecutions?: StudioToolExecution[];
 }

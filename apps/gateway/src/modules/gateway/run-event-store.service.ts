@@ -43,20 +43,25 @@ export interface GatewayRunState {
   completedAtMs?: number;
 }
 
-const RUN_EVENT_CHANNEL = "event";
-const MAX_STORED_RUNS = 200;
+import { StudioDomainError } from "@devlab-ai-studio/shared-types";
+import { GATEWAY_EVENT_CHANNEL, GATEWAY_LIMITS } from "../../config/gateway.constants";
+import {
+  fetchRunSnapshot,
+  mirrorPendingDecision,
+  mirrorRunSnapshot,
+} from "./run-redis-mirror.helper";
 
 @Injectable()
 export class RunEventStoreService {
   private readonly runs = new Map<string, GatewayRunState>();
 
   createRun(runId: string, appSlug: string): GatewayRunState {
-    if (this.runs.size >= MAX_STORED_RUNS) {
+    if (this.runs.size >= GATEWAY_LIMITS.MAX_STORED_RUNS) {
       const oldestKey = this.runs.keys().next().value;
       if (oldestKey) this.runs.delete(oldestKey);
     }
     const emitter = new EventEmitter();
-    emitter.setMaxListeners(25);
+    emitter.setMaxListeners(GATEWAY_LIMITS.RUN_EMITTER_MAX_LISTENERS);
     const state: GatewayRunState = {
       runId,
       appSlug,
@@ -72,6 +77,15 @@ export class RunEventStoreService {
       createdAtMs: Date.now(),
     };
     this.runs.set(runId, state);
+    void mirrorRunSnapshot({
+      runId,
+      appSlug,
+      status: state.status,
+      events: [],
+      nextSeq: 1,
+      paused: false,
+      createdAtMs: state.createdAtMs,
+    });
     return state;
   }
 
@@ -98,7 +112,23 @@ export class RunEventStoreService {
       }
     }
 
-    run.emitter.emit(RUN_EVENT_CHANNEL, sequenced);
+    run.emitter.emit(GATEWAY_EVENT_CHANNEL, sequenced);
+    if (
+      sequenced.type === AgentStreamEventType.RUN_STATUS ||
+      sequenced.type === AgentStreamEventType.DONE ||
+      sequenced.type === AgentStreamEventType.ERROR
+    ) {
+      void mirrorRunSnapshot({
+        runId: run.runId,
+        appSlug: run.appSlug,
+        status: run.status,
+        events: run.events,
+        nextSeq: run.nextSeq,
+        paused: run.paused,
+        createdAtMs: run.createdAtMs,
+        completedAtMs: run.completedAtMs,
+      });
+    }
     return sequenced;
   }
 
@@ -108,12 +138,22 @@ export class RunEventStoreService {
     return run.events.filter((ev) => (ev.seq ?? 0) > afterSeq);
   }
 
+  async getEventsAfterAsync(runId: string, afterSeq = 0): Promise<AgentStreamEvent[]> {
+    const local = this.runs.get(runId);
+    if (local) {
+      return local.events.filter((ev) => (ev.seq ?? 0) > afterSeq);
+    }
+    const snapshot = await fetchRunSnapshot(runId);
+    if (!snapshot) return [];
+    return snapshot.events.filter((ev) => (ev.seq ?? 0) > afterSeq);
+  }
+
   subscribe(runId: string, listener: (event: AgentStreamEvent) => void): () => void {
     const run = this.runs.get(runId);
     if (!run) return () => undefined;
-    run.emitter.on(RUN_EVENT_CHANNEL, listener);
+    run.emitter.on(GATEWAY_EVENT_CHANNEL, listener);
     return () => {
-      run.emitter.off(RUN_EVENT_CHANNEL, listener);
+      run.emitter.off(GATEWAY_EVENT_CHANNEL, listener);
     };
   }
 
@@ -200,7 +240,7 @@ export class RunEventStoreService {
   ): Promise<PendingActionDecision> {
     const run = this.runs.get(runId);
     if (!run) {
-      return Promise.resolve({ approved: false, reason: "Run not found" });
+      return Promise.resolve({ approved: false, reason: StudioDomainError.RUN_NOT_FOUND });
     }
     return new Promise<PendingActionDecision>((resolve) => {
       run.pendingActions.set(actionId, { actionId, version, toolName, resolve });
@@ -214,7 +254,7 @@ export class RunEventStoreService {
     expectedVersion?: number,
   ): { ok: boolean; error?: string } {
     const run = this.runs.get(runId);
-    if (!run) return { ok: false, error: "Run not found" };
+    if (!run) return { ok: false, error: StudioDomainError.RUN_NOT_FOUND };
     const entry = run.pendingActions.get(actionId);
     if (!entry) return { ok: false, error: "Pending action not found or already resolved" };
     if (expectedVersion !== undefined && entry.version !== expectedVersion) {
@@ -224,6 +264,7 @@ export class RunEventStoreService {
       };
     }
     run.pendingActions.delete(actionId);
+    void mirrorPendingDecision(runId, actionId, decision);
     entry.resolve(decision);
     return { ok: true };
   }

@@ -92,7 +92,7 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
   const hasArchivedModel = !props.isNew && versionHasArchivedModel(props.selectedVersion);
   const availableFallbacks = props.models
     .filter((m) => m.id !== props.primaryModelId && !props.fallbacks.includes(m.id))
-    .map((m) => ({ value: m.id, label: `${m.displayName} (${m.modelId})` }));
+    .map((m) => ({ value: m.id, label: m.displayName || m.modelId }));
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -175,8 +175,9 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
             >
               <Slider
                 min={1}
-                max={50}
+                max={20}
                 step={1}
+                disabled={props.readOnly}
                 value={[props.maxTurns]}
                 onValueChange={([val]) => props.onMaxTurnsChange(val ?? 8)}
               />
@@ -188,6 +189,7 @@ export function ProfilePolicyEditor(props: ProfilePolicyEditorProps) {
                 min={256}
                 max={32768}
                 step={256}
+                disabled={props.readOnly}
                 value={[props.maxTokens]}
                 onValueChange={([val]) => props.onMaxTokensChange(val ?? 4096)}
               />

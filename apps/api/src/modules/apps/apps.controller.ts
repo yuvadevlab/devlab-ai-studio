@@ -1,6 +1,16 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
-import { StudioApiRoute } from "@devlab-ai-studio/shared-types";
+import { HttpHeader, StudioApiRoute } from "@devlab-ai-studio/shared-types";
 import {
   createConsumerAppSchema,
   updateConsumerAppSchema,
@@ -10,6 +20,7 @@ import {
   type VerifyAppKeyInput,
 } from "@devlab-ai-studio/validation";
 import { CurrentStudioUser } from "../../common/auth/current-user.decorator";
+import { M2mOnlyGuard } from "../../common/auth/m2m-only.guard";
 import { Roles } from "../../common/auth/roles.decorator";
 import { StudioRole, type StudioRequestUser } from "../../common/auth/studio-roles";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -26,17 +37,17 @@ export class AppsController {
   })
   listApps(
     @CurrentStudioUser() user?: StudioRequestUser,
-    @Headers("authorization") authHeader?: string,
+    @Headers(HttpHeader.AUTHORIZATION_LOWER) authHeader?: string,
   ) {
     return this.appsService.listApps(user, authHeader);
   }
 
-  @Post("sync-portal")
+  @Post(StudioApiRoute.APPS_SYNC_PORTAL)
   @Roles(StudioRole.SUPER_ADMIN, StudioRole.ADMIN, StudioRole.DEVELOPER, StudioRole.OPERATOR)
   @ApiOperation({ summary: "Pull and sync registered apps from DevLab Portal" })
   async syncFromPortalCatalog(
     @CurrentStudioUser() user?: StudioRequestUser,
-    @Headers("authorization") authHeader?: string,
+    @Headers(HttpHeader.AUTHORIZATION_LOWER) authHeader?: string,
   ) {
     const syncedCount = authHeader
       ? await this.appsService.pullAppsFromPortal(authHeader, user)
@@ -81,12 +92,13 @@ export class AppsController {
   }
 
   @Post(StudioApiRoute.APPS_VERIFY_KEY)
+  @UseGuards(M2mOnlyGuard)
   @ApiOperation({ summary: "Verify a consumer app gateway key and return app metadata" })
   verifyAppKey(@Body(new ZodValidationPipe(verifyAppKeySchema)) body: VerifyAppKeyInput) {
     return this.appsService.verifyAppKey(body.appKey);
   }
 
-  @Post("sync")
+  @Post(StudioApiRoute.APPS_SYNC)
   @Roles(StudioRole.SUPER_ADMIN, StudioRole.ADMIN)
   @ApiOperation({ summary: "Idempotently sync a RegisteredApp from DevLab Portal" })
   syncApp(

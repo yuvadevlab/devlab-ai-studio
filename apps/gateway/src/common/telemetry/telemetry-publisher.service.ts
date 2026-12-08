@@ -3,7 +3,7 @@ import { Logger } from "@yuva-devlab/logger";
 import { StudioApiRoute, buildStudioApiUrl } from "@devlab-ai-studio/shared-types";
 import type { TelemetryBatchInput, TelemetryEvent } from "@devlab-ai-studio/validation";
 import { loadGatewayConfig } from "../../config/gateway-config";
-import { GATEWAY_LIMITS, REDIS_STREAM_PROTOCOL } from "../../config/gateway.constants";
+import { GATEWAY_LIMITS } from "../../config/gateway.constants";
 import { StudioHttpClient } from "../http/studio-http.client";
 
 /**
@@ -35,28 +35,6 @@ export class TelemetryPublisherService implements OnModuleDestroy {
     const batch = this.queue.splice(0, GATEWAY_LIMITS.MAX_BATCH_SIZE);
 
     try {
-      if (this.config.upstashRedisRestUrl && this.config.upstashRedisRestToken) {
-        const url = new URL(
-          REDIS_STREAM_PROTOCOL.PIPELINE_PATH,
-          this.config.upstashRedisRestUrl.endsWith("/")
-            ? this.config.upstashRedisRestUrl
-            : `${this.config.upstashRedisRestUrl}/`,
-        ).toString();
-
-        const pipeline = batch.map((evt) => [
-          REDIS_STREAM_PROTOCOL.CMD_XADD,
-          this.config.telemetryStreamKey,
-          REDIS_STREAM_PROTOCOL.AUTO_ID,
-          REDIS_STREAM_PROTOCOL.FIELD_PAYLOAD,
-          JSON.stringify(evt),
-        ]);
-
-        await this.httpClient.postJson(url, pipeline, {
-          bearerToken: this.config.upstashRedisRestToken,
-        });
-        return;
-      }
-
       const ingestUrl = buildStudioApiUrl(
         this.config.studioApiUrl,
         StudioApiRoute.TELEMETRY,

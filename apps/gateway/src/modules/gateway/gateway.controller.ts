@@ -15,15 +15,11 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
   UseGuards,
 } from "@nestjs/common";
-import {
-  HttpHeader,
-  HttpHeaderValue,
-  SSE_HTTP_STATUS_OK,
-  StudioApiRoute,
-} from "@devlab-ai-studio/shared-types";
+import { SSE_HTTP_STATUS_OK, StudioApiRoute } from "@devlab-ai-studio/shared-types";
 import { gatewayRunRequestSchema } from "@devlab-ai-studio/validation";
 import {
   AgentExecutionStatus,
@@ -31,48 +27,19 @@ import {
   formatSseFrame,
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
-import { GatewayAuthGuard } from "../../common/auth/gateway-auth.guard";
-import { loadGatewayConfig } from "../../config/gateway-config";
+import {
+  GatewayAuthGuard,
+  type GatewayAuthenticatedRequest,
+} from "../../common/auth/gateway-auth.guard";
+import {
+  assertGatewayAppAccess,
+  assertGatewayRunAccess,
+  buildSseHeaders,
+  extractSafeMcpContext,
+  type FastifyRawReply,
+} from "./gateway-auth.helpers";
 import { GatewayService } from "./gateway.service";
-import type { McpRequestContext } from "./mcp-client.service";
 import { RunEventStoreService } from "./run-event-store.service";
-
-interface FastifyRawReply {
-  getHeaders?: () => Record<string, string | string[] | number | undefined>;
-  raw: {
-    writeHead: (statusCode: number, headers: Record<string, string>) => void;
-    write: (chunk: string) => boolean;
-    end: () => void;
-    on: (event: string, listener: () => void) => void;
-  };
-}
-
-function buildSseHeaders(reply: FastifyRawReply, requestOrigin?: string): Record<string, string> {
-  const merged: Record<string, string> = {};
-  const existing = reply.getHeaders?.() ?? {};
-  for (const [key, value] of Object.entries(existing)) {
-    if (value === undefined) continue;
-    merged[key.toLowerCase()] = Array.isArray(value) ? value.join(", ") : String(value);
-  }
-
-  // Ensure CORS headers survive raw.writeHead() even if Fastify's onSend hook hasn't run.
-  if (!merged["access-control-allow-origin"] && requestOrigin) {
-    const { corsOrigins } = loadGatewayConfig();
-    if (corsOrigins.includes(requestOrigin)) {
-      merged["access-control-allow-origin"] = requestOrigin;
-      merged["access-control-allow-credentials"] = "true";
-      merged["vary"] = "Origin";
-    }
-  }
-
-  return {
-    ...merged,
-    [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.SSE_CONTENT_TYPE,
-    [HttpHeader.CACHE_CONTROL]: HttpHeaderValue.SSE_CACHE_CONTROL,
-    [HttpHeader.CONNECTION]: HttpHeaderValue.KEEP_ALIVE,
-    [HttpHeader.ACCEL_BUFFERING]: HttpHeaderValue.NO,
-  };
-}
 
 @Controller(StudioApiRoute.GATEWAY)
 @UseGuards(GatewayAuthGuard)
@@ -84,6 +51,7 @@ export class GatewayController {
 
   @Post(StudioApiRoute.GATEWAY_RUNS_STREAM)
   async streamRun(
+    @Req() req: GatewayAuthenticatedRequest,
     @Body() body: unknown,
     @Headers() headers: Record<string, string | undefined>,
     @Res() reply: FastifyRawReply,
@@ -96,7 +64,8 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
-    const mcpContext = this.extractMcpContext(headers, parsed.data.conversationId);
+    assertGatewayAppAccess(req, appSlug);
+    const mcpContext = extractSafeMcpContext(headers, parsed.data.conversationId);
     reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders(reply, headers.origin));
 
     const writeEvent = (event: AgentStreamEvent) => {
@@ -111,7 +80,11 @@ export class GatewayController {
   }
 
   @Post(StudioApiRoute.GATEWAY_RUNS)
-  startRun(@Body() body: unknown, @Headers() headers: Record<string, string | undefined>) {
+  startRun(
+    @Req() req: GatewayAuthenticatedRequest,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string | undefined>,
+  ) {
     const parsed = gatewayRunRequestSchema.safeParse(body);
     if (!parsed.success || !parsed.data.appSlug) {
       throw new BadRequestException(
@@ -120,24 +93,23 @@ export class GatewayController {
     }
 
     const appSlug = parsed.data.appSlug;
+    assertGatewayAppAccess(req, appSlug);
 
     return this.gatewayService.startBackgroundRun(
       { ...parsed.data, appSlug },
-      this.extractMcpContext(headers, parsed.data.conversationId),
+      extractSafeMcpContext(headers, parsed.data.conversationId),
     );
   }
 
   @Get(StudioApiRoute.GATEWAY_RUN_EVENTS)
   replayAndTailEvents(
+    @Req() req: GatewayAuthenticatedRequest,
     @Param("runId") runId: string,
     @Query("afterSeq") afterSeqRaw: string | undefined,
     @Headers() headers: Record<string, string | undefined>,
     @Res() reply: FastifyRawReply,
   ): void {
-    const run = this.runStore.getRun(runId);
-    if (!run) {
-      throw new NotFoundException(`Run "${runId}" not found`);
-    }
+    const run = assertGatewayRunAccess(req, this.runStore.getRun(runId), runId);
 
     const afterSeq = afterSeqRaw ? Number.parseInt(afterSeqRaw, 10) || 0 : 0;
     reply.raw.writeHead(SSE_HTTP_STATUS_OK, buildSseHeaders(reply, headers.origin));
@@ -173,7 +145,8 @@ export class GatewayController {
   }
 
   @Post(StudioApiRoute.GATEWAY_RUN_PAUSE)
-  pauseRun(@Param("runId") runId: string) {
+  pauseRun(@Req() req: GatewayAuthenticatedRequest, @Param("runId") runId: string) {
+    assertGatewayRunAccess(req, this.runStore.getRun(runId), runId);
     if (!this.runStore.pauseRun(runId)) {
       throw new NotFoundException(`Active run "${runId}" not found`);
     }
@@ -181,7 +154,8 @@ export class GatewayController {
   }
 
   @Post(StudioApiRoute.GATEWAY_RUN_RESUME)
-  resumeRun(@Param("runId") runId: string) {
+  resumeRun(@Req() req: GatewayAuthenticatedRequest, @Param("runId") runId: string) {
+    assertGatewayRunAccess(req, this.runStore.getRun(runId), runId);
     if (!this.runStore.resumeRun(runId)) {
       throw new NotFoundException(`Active run "${runId}" not found`);
     }
@@ -189,7 +163,8 @@ export class GatewayController {
   }
 
   @Post(StudioApiRoute.GATEWAY_RUN_CANCEL)
-  cancelRun(@Param("runId") runId: string) {
+  cancelRun(@Req() req: GatewayAuthenticatedRequest, @Param("runId") runId: string) {
+    assertGatewayRunAccess(req, this.runStore.getRun(runId), runId);
     if (!this.runStore.cancelRun(runId)) {
       throw new NotFoundException(`Run "${runId}" not found`);
     }
@@ -197,7 +172,12 @@ export class GatewayController {
   }
 
   @Post(StudioApiRoute.GATEWAY_RUN_REDIRECT)
-  redirectRun(@Param("runId") runId: string, @Body() body: { instruction?: string }) {
+  redirectRun(
+    @Req() req: GatewayAuthenticatedRequest,
+    @Param("runId") runId: string,
+    @Body() body: { instruction?: string },
+  ) {
+    assertGatewayRunAccess(req, this.runStore.getRun(runId), runId);
     const instruction = body?.instruction?.trim();
     if (!instruction) {
       throw new BadRequestException("instruction is required");
@@ -210,10 +190,12 @@ export class GatewayController {
 
   @Post(StudioApiRoute.GATEWAY_RUN_ACTION_CONFIRM)
   confirmAction(
+    @Req() req: GatewayAuthenticatedRequest,
     @Param("runId") runId: string,
     @Param("actionId") actionId: string,
     @Body() body: { version?: number; editedParams?: Record<string, unknown> },
   ) {
+    assertGatewayRunAccess(req, this.runStore.getRun(runId), runId);
     const result = this.runStore.resolveAction(
       runId,
       actionId,
@@ -228,10 +210,12 @@ export class GatewayController {
 
   @Post(StudioApiRoute.GATEWAY_RUN_ACTION_REJECT)
   rejectAction(
+    @Req() req: GatewayAuthenticatedRequest,
     @Param("runId") runId: string,
     @Param("actionId") actionId: string,
     @Body() body: { version?: number; reason?: string },
   ) {
+    assertGatewayRunAccess(req, this.runStore.getRun(runId), runId);
     const result = this.runStore.resolveAction(
       runId,
       actionId,
@@ -242,21 +226,5 @@ export class GatewayController {
       throw new BadRequestException(result.error);
     }
     return { ok: true, runId, actionId, approved: false };
-  }
-
-  private extractMcpContext(
-    headers: Record<string, string | undefined>,
-    conversationId?: string,
-  ): McpRequestContext {
-    return {
-      authorization:
-        headers["x-user-authorization"] ??
-        headers[HttpHeader.AUTHORIZATION.toLowerCase()] ??
-        headers[HttpHeader.AUTHORIZATION],
-      workspaceId: headers[HttpHeader.WORKSPACE_ID],
-      requestId: headers[HttpHeader.REQUEST_ID],
-      correlationId: headers[HttpHeader.CORRELATION_ID],
-      conversationId: conversationId ?? headers["x-conversation-id"],
-    };
   }
 }

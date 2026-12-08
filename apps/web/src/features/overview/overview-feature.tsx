@@ -17,7 +17,6 @@ import {
   StudioPageHeader,
   StudioPanel,
   StudioStatusPill,
-  StudioStatusTone,
   Table,
   TableBody,
   TableCell,
@@ -27,7 +26,7 @@ import {
   Workflow,
   type StudioModelBarItem,
 } from "@devlab-ai-studio/ui";
-import { StudioQueryKey, StudioWebRoute } from "@/constants/routes.constants";
+import { StudioQueryKey, StudioWebDefaults, StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
 import {
@@ -35,20 +34,13 @@ import {
   fetchApps,
   fetchProviders,
   fetchRecentRuns,
-  type StudioAgentRun,
 } from "@/lib/studio-api";
-
-function resolveRunTone(status: string): StudioStatusTone {
-  const upper = status.toUpperCase();
-  if (upper === "SUCCESS" || upper === "RECOVERED") return StudioStatusTone.SUCCESS;
-  if (upper === "RUNNING" || upper === "STREAMING") return StudioStatusTone.STREAMING;
-  return StudioStatusTone.ERROR;
-}
-
-function resolveRunModel(run: StudioAgentRun): string {
-  const lastAttempt = run.attempts?.[run.attempts.length - 1];
-  return lastAttempt?.model?.modelId ?? run.finalModelId ?? "—";
-}
+import {
+  buildRunCostSparklinePoints,
+  resolveErrorRateTone,
+  resolveRunModel,
+  resolveRunTone,
+} from "./overview.helpers";
 
 /** Gateway overview feature: 4 KPI cards, recent runs table, and top models by cost. */
 export function OverviewFeature() {
@@ -65,12 +57,14 @@ export function OverviewFeature() {
     queryKey: [StudioQueryKey.ANALYTICS_SUMMARY, targetSlug],
     queryFn: () => fetchAnalyticsSummary(targetSlug),
     enabled: Boolean(targetSlug),
+    refetchInterval: StudioWebDefaults.TELEMETRY_REFETCH_MS,
   });
 
   const { data: runs = [], isLoading: runsLoading } = useQuery({
     queryKey: [StudioQueryKey.RECENT_RUNS, targetSlug],
     queryFn: () => fetchRecentRuns(targetSlug),
     enabled: Boolean(targetSlug),
+    refetchInterval: StudioWebDefaults.TELEMETRY_REFETCH_MS,
   });
 
   const topModels = useMemo<StudioModelBarItem[]>(() => {
@@ -99,6 +93,14 @@ export function OverviewFeature() {
 
   const activeAppsCount = apps.filter((app) => app.isActive).length;
   const totalTokens = (summary?.totalTokensIn ?? 0) + (summary?.totalTokensOut ?? 0);
+  const errorRatePercent =
+    summary && summary.totalRuns > 0 ? (summary.failedRuns / summary.totalRuns) * 100 : null;
+  const errorRateLabel =
+    errorRatePercent === null
+      ? STUDIO_WEB_COPY.OVERVIEW.STATUS_NO_RUNS
+      : STUDIO_WEB_COPY.OVERVIEW.STATUS_ERROR_RATE.replace("{rate}", errorRatePercent.toFixed(1));
+  const errorRateTone = resolveErrorRateTone(errorRatePercent);
+  const costSparklinePoints = buildRunCostSparklinePoints(runs);
 
   return (
     <div className="studio-page">
@@ -106,12 +108,7 @@ export function OverviewFeature() {
         eyebrow={STUDIO_WEB_COPY.OVERVIEW.EYEBROW}
         title={STUDIO_WEB_COPY.OVERVIEW.TITLE}
         subtitle={STUDIO_WEB_COPY.OVERVIEW.SUBTITLE}
-        action={
-          <StudioStatusPill
-            tone={StudioStatusTone.SUCCESS}
-            label={STUDIO_WEB_COPY.OVERVIEW.STATUS_OPERATIONAL}
-          />
-        }
+        action={<StudioStatusPill tone={errorRateTone} label={errorRateLabel} />}
       />
 
       {!targetSlug ? (
@@ -143,7 +140,7 @@ export function OverviewFeature() {
               windowLabel={STUDIO_WEB_COPY.OVERVIEW.KPI_WINDOW}
               value={`$${(summary?.totalCostUsd ?? 0).toFixed(4)}`}
               icon={<CircleDollarSign size={14} />}
-              sparklinePoints="1,20 10,17 17,19 24,11 31,14 39,6 47,10 55,4 64,8 73,2"
+              sparklinePoints={costSparklinePoints}
               footer={
                 <>
                   <span className="studio-kpi-delta">{totalTokens.toLocaleString()}</span>
@@ -163,12 +160,7 @@ export function OverviewFeature() {
               value={summary?.avgLatencyMs ?? 0}
               unit="ms"
               icon={<Clock3 size={14} />}
-              footer={
-                <StudioStatusPill
-                  tone={StudioStatusTone.SUCCESS}
-                  label={STUDIO_WEB_COPY.OVERVIEW.KPI_LATENCY_HEALTHY}
-                />
-              }
+              footer={<StudioStatusPill tone={errorRateTone} label={errorRateLabel} />}
             />
           </section>
 

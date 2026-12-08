@@ -52,6 +52,8 @@ export const telemetryRunEventSchema = z.object({
   durationMs: z.number().int().nonnegative(),
   tokensIn: z.number().int().nonnegative(),
   tokensOut: z.number().int().nonnegative(),
+  cachedTokens: z.number().int().nonnegative().default(0),
+  ttftMs: z.number().int().nonnegative().optional(),
   reasoningTokens: z.number().int().nonnegative().default(0),
   totalCostUsd: z.number().nonnegative(),
   errorCode: z.string().optional(),
