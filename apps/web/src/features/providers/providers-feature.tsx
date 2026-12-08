@@ -2,7 +2,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useDevLabAuth } from "@yuva-devlab/auth-client";
+import { PermissionGate } from "@yuva-devlab/auth-client";
 import {
   Button,
   ConfirmDialog,
@@ -11,6 +11,7 @@ import {
   Plus,
   SearchInput,
   Server,
+  Show,
   StudioPageHeader,
   StudioPanel,
   toast,
@@ -25,15 +26,14 @@ import {
   upsertProvider,
   type StudioProvider,
 } from "@/lib/studio-api";
-import { isPlatformAdmin } from "@/lib/auth-roles";
+import { STUDIO_PLATFORM_ADMIN_ROLES, useStudioAccess } from "@/lib/auth-roles";
 import { notifyStudioError } from "@/lib/studio-error";
 import { ProviderFormDrawer } from "./provider-drawers";
 import { ProvidersTable } from "./providers-table";
 
 /** Providers management feature with table view and slide-over drawer. */
 export function ProvidersFeature() {
-  const { user } = useDevLabAuth();
-  const isAdmin = isPlatformAdmin(user);
+  const { canManagePlatform: isAdmin } = useStudioAccess();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -127,102 +127,109 @@ export function ProvidersFeature() {
     );
   });
 
-  if (!isAdmin) {
-    return (
-      <div className="studio-page">
-        <StudioPanel title={STUDIO_WEB_COPY.PROVIDERS.TITLE}>
-          <EmptyState
-            icon={<Server size={19} />}
-            title={STUDIO_WEB_COPY.COMMON.ACCESS_DENIED_TITLE}
-            description={STUDIO_WEB_COPY.COMMON.ACCESS_DENIED_DESC}
-          />
-        </StudioPanel>
-      </div>
-    );
-  }
-
   return (
-    <div className="studio-page">
-      <StudioPageHeader
-        eyebrow={STUDIO_WEB_COPY.PROVIDERS.EYEBROW}
-        title={STUDIO_WEB_COPY.PROVIDERS.TITLE}
-        count={providers.length}
-        subtitle={STUDIO_WEB_COPY.PROVIDERS.SUBTITLE}
-        action={
-          <Button onClick={() => openDrawer()}>
-            <Plus size={15} /> {STUDIO_WEB_COPY.PROVIDERS.ADD_CTA}
-          </Button>
-        }
-      />
+    <PermissionGate
+      roles={STUDIO_PLATFORM_ADMIN_ROLES}
+      fallback={
+        <div className="studio-page">
+          <StudioPanel title={STUDIO_WEB_COPY.PROVIDERS.TITLE}>
+            <EmptyState
+              icon={<Server size={19} />}
+              title={STUDIO_WEB_COPY.COMMON.ACCESS_DENIED_TITLE}
+              description={STUDIO_WEB_COPY.COMMON.ACCESS_DENIED_DESC}
+            />
+          </StudioPanel>
+        </div>
+      }
+    >
+      <div className="studio-page">
+        <StudioPageHeader
+          eyebrow={STUDIO_WEB_COPY.PROVIDERS.EYEBROW}
+          title={STUDIO_WEB_COPY.PROVIDERS.TITLE}
+          count={providers.length}
+          subtitle={STUDIO_WEB_COPY.PROVIDERS.SUBTITLE}
+          action={
+            <Button onClick={() => openDrawer()}>
+              <Plus size={15} /> {STUDIO_WEB_COPY.PROVIDERS.ADD_CTA}
+            </Button>
+          }
+        />
 
-      <StudioPanel
-        title={STUDIO_WEB_COPY.PROVIDERS.TITLE}
-        headerAction={
-          <SearchInput
-            wrapperClassName="studio-search-box"
-            aria-label={STUDIO_WEB_COPY.PROVIDERS.SEARCH_PLACEHOLDER}
-            placeholder={STUDIO_WEB_COPY.PROVIDERS.SEARCH_PLACEHOLDER}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        }
-      >
-        {isLoading ? (
-          <LoadingState message={STUDIO_WEB_COPY.COMMON.LOADING} />
-        ) : filteredProviders.length === 0 ? (
-          <EmptyState
-            icon={<Server size={19} />}
-            title={STUDIO_WEB_COPY.PROVIDERS.EMPTY_TITLE}
-            description={STUDIO_WEB_COPY.PROVIDERS.EMPTY_DESC}
-            action={
-              <Button onClick={() => openDrawer()}>
-                <Plus size={14} /> {STUDIO_WEB_COPY.PROVIDERS.ADD_CTA}
-              </Button>
-            }
-          />
-        ) : (
-          <ProvidersTable
-            providers={filteredProviders}
-            modelCounts={modelCounts}
-            pending={deleteMutation.isPending}
-            onEdit={openDrawer}
-            onDelete={(providerSlug) => setConfirmDeleteSlug(providerSlug)}
-          />
-        )}
-      </StudioPanel>
+        <StudioPanel
+          title={STUDIO_WEB_COPY.PROVIDERS.TITLE}
+          headerAction={
+            <SearchInput
+              wrapperClassName="studio-search-box"
+              aria-label={STUDIO_WEB_COPY.PROVIDERS.SEARCH_PLACEHOLDER}
+              placeholder={STUDIO_WEB_COPY.PROVIDERS.SEARCH_PLACEHOLDER}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          }
+        >
+          <Show
+            when={!isLoading}
+            fallback={<LoadingState message={STUDIO_WEB_COPY.COMMON.LOADING} />}
+          >
+            <Show
+              when={filteredProviders.length > 0}
+              fallback={
+                <EmptyState
+                  icon={<Server size={19} />}
+                  title={STUDIO_WEB_COPY.PROVIDERS.EMPTY_TITLE}
+                  description={STUDIO_WEB_COPY.PROVIDERS.EMPTY_DESC}
+                  action={
+                    <Button onClick={() => openDrawer()}>
+                      <Plus size={14} /> {STUDIO_WEB_COPY.PROVIDERS.ADD_CTA}
+                    </Button>
+                  }
+                />
+              }
+            >
+              <ProvidersTable
+                providers={filteredProviders}
+                modelCounts={modelCounts}
+                pending={deleteMutation.isPending}
+                onEdit={openDrawer}
+                onDelete={(providerSlug) => setConfirmDeleteSlug(providerSlug)}
+              />
+            </Show>
+          </Show>
+        </StudioPanel>
 
-      <ProviderFormDrawer
-        open={drawerOpen}
-        editing={editing}
-        name={name}
-        slug={slug}
-        baseUrl={baseUrl}
-        apiKey={apiKey}
-        isActive={isActive}
-        pending={saveProviderMutation.isPending}
-        onNameChange={setName}
-        onSlugChange={setSlug}
-        onBaseUrlChange={setBaseUrl}
-        onApiKeyChange={setApiKey}
-        onActiveChange={setIsActive}
-        onClose={() => setDrawerOpen(false)}
-        onSubmit={handleSubmit}
-      />
+        <ProviderFormDrawer
+          open={drawerOpen}
+          editing={editing}
+          name={name}
+          slug={slug}
+          baseUrl={baseUrl}
+          apiKey={apiKey}
+          isActive={isActive}
+          pending={saveProviderMutation.isPending}
+          onNameChange={setName}
+          onSlugChange={setSlug}
+          onBaseUrlChange={setBaseUrl}
+          onApiKeyChange={setApiKey}
+          onActiveChange={setIsActive}
+          onClose={() => setDrawerOpen(false)}
+          onSubmit={handleSubmit}
+        />
 
-      <ConfirmDialog
-        open={Boolean(confirmDeleteSlug)}
-        onOpenChange={(open) => {
-          if (!open) setConfirmDeleteSlug(null);
-        }}
-        title={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_TITLE(confirmDeleteSlug ?? "")}
-        description={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_DESC}
-        confirmText={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_CTA}
-        cancelText={STUDIO_WEB_COPY.COMMON.CANCEL}
-        destructive
-        onConfirm={() => {
-          if (confirmDeleteSlug) deleteMutation.mutate(confirmDeleteSlug);
-        }}
-      />
-    </div>
+        <ConfirmDialog
+          open={Boolean(confirmDeleteSlug)}
+          onOpenChange={(open) => {
+            if (!open) setConfirmDeleteSlug(null);
+          }}
+          title={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_TITLE(confirmDeleteSlug ?? "")}
+          description={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_DESC}
+          confirmText={STUDIO_WEB_COPY.PROVIDERS.CONFIRM_DELETE_CTA}
+          cancelText={STUDIO_WEB_COPY.COMMON.CANCEL}
+          destructive
+          onConfirm={() => {
+            if (confirmDeleteSlug) deleteMutation.mutate(confirmDeleteSlug);
+          }}
+        />
+      </div>
+    </PermissionGate>
   );
 }

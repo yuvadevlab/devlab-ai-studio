@@ -9,6 +9,7 @@ import {
   Plus,
   SearchInput,
   SecretRevealCard,
+  Show,
   StudioPageHeader,
   StudioPanel,
   toast,
@@ -17,6 +18,7 @@ import { StudioQueryKey, StudioWebDefaults } from "@/constants/routes.constants"
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { notifyStudioError } from "@/lib/studio-error";
 import { useActiveApp } from "@/lib/active-app";
+import { useStudioAccess } from "@/lib/auth-roles";
 import {
   createApp,
   deleteApp,
@@ -30,6 +32,7 @@ import { AppsTable } from "./apps-table";
 
 /** Consumer apps registry feature with search, edit/create drawer, and key rotation. */
 export function AppsFeature() {
+  const { canWriteStudio } = useStudioAccess();
   const queryClient = useQueryClient();
   const { setActiveAppSlug } = useActiveApp();
   const [search, setSearch] = useState("");
@@ -147,19 +150,23 @@ export function AppsFeature() {
         count={apps.length}
         subtitle={STUDIO_WEB_COPY.APPS.SUBTITLE}
         action={
-          <Button onClick={() => openDrawer()}>
-            <Plus size={15} /> {STUDIO_WEB_COPY.APPS.ADD_CTA}
-          </Button>
+          <Show when={canWriteStudio}>
+            <Button onClick={() => openDrawer()}>
+              <Plus size={15} /> {STUDIO_WEB_COPY.APPS.ADD_CTA}
+            </Button>
+          </Show>
         }
       />
 
-      {issuedKey ? (
-        <SecretRevealCard
-          title={STUDIO_WEB_COPY.APPS.KEY_REVEAL_TITLE}
-          secret={issuedKey}
-          warningMessage={STUDIO_WEB_COPY.APPS.KEY_REVEAL_WARNING}
-        />
-      ) : null}
+      <Show when={issuedKey}>
+        {(secret) => (
+          <SecretRevealCard
+            title={STUDIO_WEB_COPY.APPS.KEY_REVEAL_TITLE}
+            secret={secret}
+            warningMessage={STUDIO_WEB_COPY.APPS.KEY_REVEAL_WARNING}
+          />
+        )}
+      </Show>
 
       <StudioPanel
         title={STUDIO_WEB_COPY.APPS.PANEL_TITLE}
@@ -174,17 +181,19 @@ export function AppsFeature() {
           />
         }
       >
-        {isLoading ? (
-          <LoadingState message={STUDIO_WEB_COPY.COMMON.LOADING} />
-        ) : (
+        <Show
+          when={!isLoading}
+          fallback={<LoadingState message={STUDIO_WEB_COPY.COMMON.LOADING} />}
+        >
           <AppsTable
             apps={filteredApps}
+            readOnly={!canWriteStudio}
             onCreate={() => openDrawer()}
             onEdit={openDrawer}
             onRotateKey={(appSlug) => setConfirmAction({ kind: "rotate", slug: appSlug })}
             onDelete={(appSlug) => setConfirmAction({ kind: "delete", slug: appSlug })}
           />
-        )}
+        </Show>
       </StudioPanel>
 
       <AppDrawer

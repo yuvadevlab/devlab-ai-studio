@@ -43,6 +43,7 @@ jobs:
   deploy:
     name: 🚢 Deploy Studio Gateway
     needs: [validate]
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (!contains(github.event.head_commit.message, 'sync/main-to-dev') &&
@@ -75,19 +76,13 @@ jobs:
           if [ "${{ github.ref }}" = "refs/heads/main" ]; then
             SUFFIX=""
             ENV_NAME="production"
-            PORTAL_API="${{ vars.DEVLAB_PORTAL_API_URL_PROD }}"
-            CORS="${{ vars.CORS_ALLOWED_ORIGINS_PROD }}"
           else
             SUFFIX="-dev"
             ENV_NAME="development"
-            PORTAL_API="${{ vars.DEVLAB_PORTAL_API_URL_DEV }}"
-            CORS="${{ vars.CORS_ALLOWED_ORIGINS_DEV }}"
           fi
           echo "API_SERVICE=devlab-ai-studio-api${SUFFIX}" >> "$GITHUB_ENV"
           echo "GW_SERVICE=devlab-ai-studio-gateway${SUFFIX}" >> "$GITHUB_ENV"
           echo "ENV_NAME=${ENV_NAME}" >> "$GITHUB_ENV"
-          echo "PORTAL_API=${PORTAL_API}" >> "$GITHUB_ENV"
-          echo "CORS=${CORS}" >> "$GITHUB_ENV"
           echo "REG=asia-southeast1-docker.pkg.dev/project-cbe181a6-46e7-4c7c-8e8/cloud-run-source-deploy" >> "$GITHUB_ENV"
 
       - name: Build & Push Studio Gateway
@@ -120,5 +115,5 @@ jobs:
             --concurrency 80 \
             --startup-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3 \
             --liveness-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3 \
-            --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ env.PORTAL_API }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ env.CORS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
+            --set-env-vars "^;;^NODE_ENV=${{ env.ENV_NAME }};;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ vars.DEVLAB_PORTAL_API_URL }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ vars.CORS_ALLOWED_ORIGINS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
             --quiet

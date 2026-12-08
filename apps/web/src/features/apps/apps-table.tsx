@@ -7,6 +7,7 @@ import {
   EmptyState,
   Pencil,
   Plus,
+  Show,
   StudioStatusPill,
   StudioStatusTone,
   Table,
@@ -22,6 +23,7 @@ import type { StudioConsumerApp } from "@/lib/studio-api";
 
 export interface AppsTableProps {
   apps: StudioConsumerApp[];
+  readOnly?: boolean;
   onCreate: () => void;
   onEdit: (app: StudioConsumerApp) => void;
   onRotateKey: (slug: string) => void;
@@ -29,7 +31,14 @@ export interface AppsTableProps {
 }
 
 /** Table view for registered consumer apps backed by @yuva-devlab/ui Table. */
-export function AppsTable({ apps, onCreate, onEdit, onRotateKey, onDelete }: AppsTableProps) {
+export function AppsTable({
+  apps,
+  readOnly = false,
+  onCreate,
+  onEdit,
+  onRotateKey,
+  onDelete,
+}: AppsTableProps) {
   if (apps.length === 0) {
     return (
       <EmptyState
@@ -37,9 +46,11 @@ export function AppsTable({ apps, onCreate, onEdit, onRotateKey, onDelete }: App
         title={STUDIO_WEB_COPY.APPS.EMPTY_TITLE}
         description={STUDIO_WEB_COPY.APPS.EMPTY_DESC}
         action={
-          <Button onClick={onCreate}>
-            <Plus size={14} /> {STUDIO_WEB_COPY.APPS.ADD_CTA}
-          </Button>
+          <Show when={!readOnly}>
+            <Button onClick={onCreate}>
+              <Plus size={14} /> {STUDIO_WEB_COPY.APPS.ADD_CTA}
+            </Button>
+          </Show>
         }
       />
     );
@@ -55,7 +66,9 @@ export function AppsTable({ apps, onCreate, onEdit, onRotateKey, onDelete }: App
           <TableHead>{STUDIO_WEB_COPY.APPS.COL_BUDGET}</TableHead>
           <TableHead>{STUDIO_WEB_COPY.APPS.COL_STATUS}</TableHead>
           <TableHead>{STUDIO_WEB_COPY.APPS.COL_CREATED}</TableHead>
-          <TableHead>{STUDIO_WEB_COPY.APPS.COL_ACTIONS}</TableHead>
+          <Show when={!readOnly}>
+            <TableHead>{STUDIO_WEB_COPY.APPS.COL_ACTIONS}</TableHead>
+          </Show>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -78,32 +91,34 @@ export function AppsTable({ apps, onCreate, onEdit, onRotateKey, onDelete }: App
             <TableCell className="studio-mono">
               {new Date(app.createdAt).toLocaleDateString()}
             </TableCell>
-            <TableCell>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`${STUDIO_WEB_COPY.COMMON.EDIT} ${app.name}`}
-                onClick={() => onEdit(app)}
-              >
-                <Pencil size={14} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`${STUDIO_WEB_COPY.APPS.ROTATE_KEY_ACTION} ${app.name}`}
-                onClick={() => onRotateKey(app.slug)}
-              >
-                <Copy size={14} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`${STUDIO_WEB_COPY.COMMON.DELETE} ${app.name}`}
-                onClick={() => onDelete(app.slug)}
-              >
-                <Trash2 size={14} />
-              </Button>
-            </TableCell>
+            <Show when={!readOnly}>
+              <TableCell>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${STUDIO_WEB_COPY.COMMON.EDIT} ${app.name}`}
+                  onClick={() => onEdit(app)}
+                >
+                  <Pencil size={14} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${STUDIO_WEB_COPY.APPS.ROTATE_KEY_ACTION} ${app.name}`}
+                  onClick={() => onRotateKey(app.slug)}
+                >
+                  <Copy size={14} />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${STUDIO_WEB_COPY.COMMON.DELETE} ${app.name}`}
+                  onClick={() => onDelete(app.slug)}
+                >
+                  <Trash2 size={14} />
+                </Button>
+              </TableCell>
+            </Show>
           </TableRow>
         ))}
       </TableBody>

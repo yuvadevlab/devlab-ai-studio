@@ -30,7 +30,7 @@ import {
   StudioWebRoute,
 } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
-import { hasAppAccess, isPlatformAdmin } from "@/lib/auth-roles";
+import { hasAppAccess, useStudioAccess } from "@/lib/auth-roles";
 import { useActiveApp } from "@/lib/active-app";
 import { fetchAnalyticsSummary, fetchApps, purgePortalSession } from "@/lib/studio-api";
 
@@ -84,7 +84,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
   const budgetPct = budgetUsd > 0 ? Math.min(100, Math.max(0, (spendUsd / budgetUsd) * 100)) : 0;
   const operatorName = user?.name || STUDIO_WEB_COPY.BRAND.OPERATOR_NAME;
   const operatorRole = user?.email || STUDIO_WEB_COPY.BRAND.OPERATOR_ROLE;
-  const showProvidersNav = isPlatformAdmin(user);
+  const { canManagePlatform: showProvidersNav } = useStudioAccess();
   const visibleNavItems = NAV_ITEMS.filter(
     (item) => item.href !== StudioWebRoute.PROVIDERS || showProvidersNav,
   );
