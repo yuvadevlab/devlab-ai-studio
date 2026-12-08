@@ -11,6 +11,7 @@ import {
   CATALOG_BOUNDS,
   DEFAULT_AI_FEATURE_FLAGS,
   POLICY_BOUNDS,
+  StudioFeedbackRating,
 } from "@devlab-ai-studio/shared-types";
 import { AppAiFeatureFlagsSchema, responseStyleSchema } from "./policy.schema";
 
@@ -91,9 +92,9 @@ export const updateConsumerAppSchema = z.object({
 export type UpdateConsumerAppInput = z.infer<typeof updateConsumerAppSchema>;
 
 export const starterPromptSchema = z.object({
-  label: z.string().min(1).max(120),
-  prompt: z.string().min(1).max(1000),
-  icon: z.string().max(60).optional(),
+  label: z.string().min(1).max(CATALOG_BOUNDS.NAME_MAX_LENGTH),
+  prompt: z.string().min(1).max(CATALOG_BOUNDS.STARTER_PROMPT_MAX_LENGTH),
+  icon: z.string().max(CATALOG_BOUNDS.STARTER_PROMPT_ICON_MAX_LENGTH).optional(),
 });
 
 export type StarterPromptInput = z.infer<typeof starterPromptSchema>;
@@ -157,7 +158,7 @@ export type PublishProfileVersionInput = z.infer<typeof publishProfileVersionSch
 export const submitRunFeedbackSchema = z.object({
   runId: z.string().uuid(),
   userId: z.string().min(1),
-  rating: z.enum(["UP", "DOWN"]),
+  rating: z.enum([StudioFeedbackRating.UP, StudioFeedbackRating.DOWN]),
   comment: z.string().max(CATALOG_BOUNDS.FEEDBACK_COMMENT_MAX_LENGTH).optional(),
 });
 

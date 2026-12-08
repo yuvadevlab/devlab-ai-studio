@@ -46,9 +46,36 @@ export interface StarterPromptItem {
   icon?: string;
 }
 
+/** Canonical provider slugs supported by DevLab AI Studio. */
+export const ProviderSlug = {
+  OLLAMA: "ollama",
+  GROQ: "groq",
+  GOOGLE: "google",
+  OPENAI: "openai",
+  ANTHROPIC: "anthropic",
+  CLINE: "cline",
+} as const;
+
+export type ProviderSlug = (typeof ProviderSlug)[keyof typeof ProviderSlug];
+
+/** Gateway caller authentication classification. */
+export const GatewayCallerType = {
+  APP_KEY: "app_key",
+  M2M: "m2m",
+  USER: "user",
+} as const;
+
+export type GatewayCallerType = (typeof GatewayCallerType)[keyof typeof GatewayCallerType];
+
 /** Canonical service metadata constants. */
 export const STUDIO_CONFIG = {
   APP_ID: "devlab-ai-studio",
+  PORTAL_APP_ID: "ai-studio",
+  APP_ALIASES: ["devlab-ai-studio", "ai-studio"] as readonly string[],
+  API_SERVICE_NAME: "devlab-ai-studio-api",
+  GATEWAY_SERVICE_NAME: "devlab-ai-studio-gateway",
+  DEFAULT_USER_ID: "studio-user",
+  PORTAL_SYNC_EMAIL: "portal-sync@yuvadevlab.com",
   API_PREFIX: "api/v1",
   HEALTH_ROUTE: "health",
   DOCS_ROUTE: "api/docs",

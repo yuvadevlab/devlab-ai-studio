@@ -6,13 +6,9 @@
 
 import { Injectable } from "@nestjs/common";
 import {
-  AgentCardType,
   AgentExecutionStatus,
-  AgentRiskLevel,
   AgentStreamEventType,
   AgentToolCategory,
-  type AgentCard,
-  type AgentEditableParam,
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
 import { Logger } from "@yuva-devlab/logger";
@@ -23,12 +19,15 @@ import {
   type McpToolDefinition,
 } from "./mcp-client.service";
 import { RunEventStoreService } from "./run-event-store.service";
+import { SessionToolReadCache } from "./session-tool-cache.helper";
+import { executeToolConfirmationFlow } from "./gateway-tool-confirmation.helper";
 
 export type GatewayEventSink = (event: AgentStreamEvent) => void;
 
 @Injectable()
 export class GatewayToolRunnerService {
   private readonly logger = new Logger(GatewayToolRunnerService.name);
+  private readonly readCache = new SessionToolReadCache();
 
   constructor(
     private readonly mcpClient: McpClientService,
@@ -117,9 +116,33 @@ export class GatewayToolRunnerService {
       });
 
       try {
-        const mcpResult = mcpEndpointUrl
-          ? await this.mcpClient.callTool(mcpEndpointUrl, tc.name, tc.arguments, mcpContext)
-          : { isError: true, content: [{ type: "text", text: "No MCP endpoint configured" }] };
+        const isCacheable = this.readCache.isReadCacheable(tc.name, toolMeta);
+        const cachedResult =
+          mcpEndpointUrl && isCacheable
+            ? this.readCache.get(
+                tc.name,
+                tc.arguments,
+                mcpContext.conversationId,
+                mcpContext.workspaceId,
+              )
+            : undefined;
+        const mcpResult = cachedResult
+          ? cachedResult
+          : mcpEndpointUrl
+            ? await this.mcpClient.callTool(mcpEndpointUrl, tc.name, tc.arguments, mcpContext)
+            : { isError: true, content: [{ type: "text", text: "No MCP endpoint configured" }] };
+
+        if (!isCacheable) {
+          this.readCache.invalidateScope(mcpContext.conversationId, mcpContext.workspaceId);
+        } else if (!cachedResult && mcpEndpointUrl) {
+          this.readCache.set(
+            tc.name,
+            tc.arguments,
+            mcpResult,
+            mcpContext.conversationId,
+            mcpContext.workspaceId,
+          );
+        }
 
         const structured = mcpResult.structuredContent;
         if (structured?.requiresConfirmation === true && typeof structured.actionId === "string") {
@@ -182,89 +205,10 @@ export class GatewayToolRunnerService {
     toolStartedAt: number;
     emit: (event: AgentStreamEvent) => void;
   }): Promise<Record<string, unknown>> {
-    const { runId, tc, structured, mcpEndpointUrl, mcpContext, toolStartedAt, emit } = params;
-    const actionId = structured.actionId as string;
-    const version = typeof structured.version === "number" ? structured.version : 1;
-    const editableParams = Array.isArray(structured.editableParams)
-      ? (structured.editableParams as AgentEditableParam[])
-      : undefined;
-
-    const card: AgentCard =
-      structured.card && typeof structured.card === "object" && "type" in structured.card
-        ? (structured.card as AgentCard)
-        : {
-            type: AgentCardType.CONFIRMATION,
-            title:
-              typeof structured.summary === "string" ? structured.summary : `Confirm ${tc.name}`,
-          };
-
-    emit({
-      type: AgentStreamEventType.RUN_STATUS,
-      runId,
-      status: AgentExecutionStatus.WAITING_APPROVAL,
-      timestamp: new Date().toISOString(),
+    return executeToolConfirmationFlow({
+      ...params,
+      mcpClient: this.mcpClient,
+      runStore: this.runStore,
     });
-    emit({
-      type: AgentStreamEventType.CONFIRMATION_REQUIRED,
-      actionId,
-      version,
-      tool: tc.name,
-      reason: typeof structured.reason === "string" ? structured.reason : undefined,
-      expectedOutcome:
-        typeof structured.expectedOutcome === "string" ? structured.expectedOutcome : undefined,
-      riskLevel: (structured.riskLevel as AgentRiskLevel | undefined) ?? AgentRiskLevel.MEDIUM,
-      editableParams,
-      card,
-    });
-
-    const decision = await this.runStore.awaitActionDecision(runId, actionId, version, tc.name);
-    emit({
-      type: AgentStreamEventType.RUN_STATUS,
-      runId,
-      status: AgentExecutionStatus.RUNNING,
-      timestamp: new Date().toISOString(),
-    });
-
-    if (decision.approved && mcpEndpointUrl) {
-      const confirmedArgs = {
-        ...(decision.editedParams ?? tc.arguments),
-        _confirmedActionId: actionId,
-      };
-      const confirmedResult = await this.mcpClient.callTool(
-        mcpEndpointUrl,
-        tc.name,
-        confirmedArgs,
-        mcpContext,
-      );
-      const resultPayload = confirmedResult.structuredContent ?? {
-        text: confirmedResult.content.map((c) => c.text ?? "").join("\n"),
-      };
-      emit({
-        type: AgentStreamEventType.TOOL_RESULT,
-        callId: tc.id,
-        tool: tc.name,
-        ok: !confirmedResult.isError,
-        result: JSON.stringify(resultPayload),
-        durationMs: Date.now() - toolStartedAt,
-        completedAt: new Date().toISOString(),
-      });
-      return resultPayload;
-    }
-
-    const rejectedPayload = {
-      rejected: true,
-      reason: decision.reason ?? "User rejected the action",
-    };
-    emit({
-      type: AgentStreamEventType.TOOL_RESULT,
-      callId: tc.id,
-      tool: tc.name,
-      ok: false,
-      error: rejectedPayload.reason,
-      result: JSON.stringify(rejectedPayload),
-      durationMs: Date.now() - toolStartedAt,
-      completedAt: new Date().toISOString(),
-    });
-    return rejectedPayload;
   }
 }

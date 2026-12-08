@@ -12,12 +12,15 @@ export const StudioApiRoute = {
   PROVIDERS: "providers",
   PROVIDERS_MODELS: "models",
   APPS: "apps",
+  APPS_SYNC_PORTAL: "sync-portal",
+  APPS_SYNC: "sync",
   APPS_ROTATE_KEY: "rotate-key",
   APPS_VERIFY_KEY: "verify-key",
   PROFILES: "profiles",
   PROFILE_VERSIONS: "versions",
   PROFILE_PUBLISH: "publish",
   PROFILE_RESOLVE: "resolve",
+  PROFILE_STARTER_PROMPTS: ":profileSlug/starter-prompts",
   ANALYTICS: "analytics",
   ANALYTICS_SUMMARY: "summary",
   ANALYTICS_RUNS: "runs",
@@ -35,6 +38,18 @@ export const StudioApiRoute = {
   GATEWAY_RUN_ACTION_REJECT: "runs/:runId/actions/:actionId/reject",
   STREAM: "stream",
   FEEDBACK: "feedback",
+} as const;
+
+/** Canonical DevLab Portal API endpoint paths consumed by Studio services. */
+export const PortalApiRoute = {
+  API_KEYS_VALIDATE: "/api/v1/api-keys/validate",
+  APPS: "/api/v1/apps",
+  appStatus: (appId: string) => `/api/v1/platform/apps/${encodeURIComponent(appId)}/status`,
+} as const;
+
+/** Canonical DevLab Portal Web routes. */
+export const PortalWebRoute = {
+  LOGIN: "/login",
 } as const;
 
 /**

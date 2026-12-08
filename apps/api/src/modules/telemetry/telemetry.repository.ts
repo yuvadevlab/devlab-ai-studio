@@ -26,6 +26,8 @@ export class TelemetryRepository {
             durationMs: r.durationMs,
             tokensIn: r.tokensIn,
             tokensOut: r.tokensOut,
+            cachedTokens: r.cachedTokens,
+            ttftMs: r.ttftMs,
             reasoningTokens: r.reasoningTokens,
             totalCostUsd: r.totalCostUsd,
             errorCode: r.errorCode,

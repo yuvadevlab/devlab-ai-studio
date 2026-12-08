@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { StudioApiRoute } from "@devlab-ai-studio/shared-types";
 import {
@@ -12,6 +12,7 @@ import {
   type UpdateProfileVersionInput,
 } from "@devlab-ai-studio/validation";
 import { CurrentStudioUser } from "../../common/auth/current-user.decorator";
+import { M2mOnlyGuard } from "../../common/auth/m2m-only.guard";
 import { Roles } from "../../common/auth/roles.decorator";
 import { StudioRole, type StudioRequestUser } from "../../common/auth/studio-roles";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -77,6 +78,7 @@ export class ProfilesController {
   }
 
   @Get(`:profileSlug/${StudioApiRoute.PROFILE_RESOLVE}`)
+  @UseGuards(M2mOnlyGuard)
   @ApiOperation({
     summary: "Resolve effective model, fallback chain, and clamped policy for a profile via GET",
   })
@@ -89,6 +91,7 @@ export class ProfilesController {
   }
 
   @Post(`:profileSlug/${StudioApiRoute.PROFILE_RESOLVE}`)
+  @UseGuards(M2mOnlyGuard)
   @ApiOperation({
     summary: "Resolve effective model, fallback chain, and clamped policy for a profile",
   })

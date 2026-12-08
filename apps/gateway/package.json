@@ -9,7 +9,7 @@
     "lint": "eslint \"src/**/*.ts\"",
     "clean": "rm -rf dist .turbo",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run src --passWithNoTests"
   },
   "dependencies": {
     "@devlab-ai-studio/shared-types": "workspace:*",
@@ -18,11 +18,11 @@
     "@nestjs/core": "^10.4.15",
     "@nestjs/platform-fastify": "^10.4.15",
     "@nestjs/swagger": "^7.4.2",
-    "@yuva-devlab/agent-core": "^0.3.2",
-    "@yuva-devlab/agent-protocol": "^0.4.0",
-    "@yuva-devlab/ai-client": "^0.4.0",
-    "@yuva-devlab/auth-server": "^1.3.0",
-    "@yuva-devlab/logger": "^1.3.3",
+    "@yuva-devlab/agent-core": "^0.3.3",
+    "@yuva-devlab/agent-protocol": "^0.4.1",
+    "@yuva-devlab/ai-client": "^0.5.0",
+    "@yuva-devlab/auth-server": "^1.3.1",
+    "@yuva-devlab/logger": "^1.3.4",
     "dotenv": "^17.4.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

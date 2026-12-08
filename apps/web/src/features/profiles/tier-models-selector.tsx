@@ -1,6 +1,6 @@
 "use client";
 
-import { StudioInfoButton, StudioSelectField } from "@devlab-ai-studio/ui";
+import { StudioFormField, StudioInfoButton, StudioSelectField } from "@devlab-ai-studio/ui";
 import { STUDIO_INFO_COPY } from "@/constants/ui-copy-info";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioModel } from "@/lib/studio-api";
@@ -27,7 +27,7 @@ export function TierModelsSelector({
 }: TierModelsSelectorProps) {
   const modelOptions = models.map((m) => ({
     value: m.id,
-    label: `${m.displayName} (${m.modelId})`,
+    label: m.displayName || m.modelId,
   }));
 
   const fallbackOption = {
@@ -71,20 +71,16 @@ export function TierModelsSelector({
         </span>
         <span className="studio-tier-subtitle">{STUDIO_WEB_COPY.PROFILES.TIERS_SUBTITLE}</span>
       </div>
-      <div className="studio-tier-list">
+      <div className="studio-tier-grid">
         {rows.map((row) => (
-          <div key={row.key} className="studio-tier-row">
-            <div className="studio-tier-meta">
-              <span className="studio-tier-name">{row.name}</span>
-              <span className="studio-tier-tag">{row.tag}</span>
-            </div>
+          <StudioFormField key={row.key} label={`${row.name} (${row.tag})`}>
             <StudioSelectField
               value={row.value}
               onValueChange={row.onChange}
               options={row.options}
               ariaLabel={`${row.name} (${row.tag})`}
             />
-          </div>
+          </StudioFormField>
         ))}
       </div>
     </div>

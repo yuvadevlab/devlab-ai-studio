@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@yuva-devlab/tokens": "^2.3.0",
-    "@yuva-devlab/ui": "^5.2.0",
+    "@yuva-devlab/ui": "^5.2.2",
     "lucide-react": "^0.575.0"
   },
   "devDependencies": {

@@ -17,6 +17,8 @@ export type TelemetryEventType = (typeof TelemetryEventType)[keyof typeof Teleme
 /** Run outcome status matching Prisma `RunOutcomeStatus`. */
 export const StudioRunStatus = {
   RUNNING: "RUNNING",
+  PAUSED: "PAUSED",
+  AWAITING_APPROVAL: "AWAITING_APPROVAL",
   SUCCESS: "SUCCESS",
   FAILED: "FAILED",
   RECOVERED: "RECOVERED",
@@ -24,6 +26,14 @@ export const StudioRunStatus = {
 } as const;
 
 export type StudioRunStatus = (typeof StudioRunStatus)[keyof typeof StudioRunStatus];
+
+/** Feedback rating matching Prisma `FeedbackRating`. */
+export const StudioFeedbackRating = {
+  UP: "UP",
+  DOWN: "DOWN",
+} as const;
+
+export type StudioFeedbackRating = (typeof StudioFeedbackRating)[keyof typeof StudioFeedbackRating];
 
 /** LLM attempt status matching Prisma `AttemptStatus`. */
 export const StudioAttemptStatus = {

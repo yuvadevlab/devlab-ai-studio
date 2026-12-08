@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     "@devlab-ai-studio/shared-types",
     "@devlab-ai-studio/ui",
     "@devlab-ai-studio/validation",
+    "@yuva-devlab/auth-client",
   ],
   eslint: {
     ignoreDuringBuilds: true,

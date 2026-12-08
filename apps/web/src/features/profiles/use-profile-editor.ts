@@ -18,7 +18,7 @@ import {
   type StudioStarterPrompt,
 } from "@/lib/studio-api";
 import {
-  presetToTemperature,
+  buildProfileVersionFields,
   resolveProfileFields,
   type FeatureFlagKey,
 } from "./profile-editor.helpers";
@@ -140,29 +140,15 @@ export function useProfileEditor(
     setPrimaryModelId(models[0]?.id ?? "");
   };
 
-  const buildVersionFields = (publish: boolean) => ({
-    name: resolved.resolvedName.trim(),
-    primaryModelId: resolved.resolvedPrimaryModelId,
-    fastModelId: resolved.resolvedFastModelId || null,
-    qualityModelId: resolved.resolvedQualityModelId || null,
-    fallbackModelIds: resolved.resolvedFallbacks,
-    starterPrompts: resolved.resolvedStarterPrompts,
-    creativityPreset: resolved.resolvedPreset,
-    temperature: presetToTemperature(resolved.resolvedPreset),
-    maxTurns: resolved.resolvedMaxTurns,
-    maxTokens: resolved.resolvedMaxTokens,
-    featureFlags: resolved.resolvedFeatureFlags,
-    enabledToolNamespaces: [],
-    systemPrompt: resolved.resolvedSystemPrompt,
-    responseStyle: resolved.resolvedResponseStyle,
-    publish,
-  });
-
   const createMutation = useMutation({
     mutationFn: (publish: boolean) =>
       createProfileVersion(targetSlug, {
         slug: resolved.resolvedSlug.trim(),
-        ...buildVersionFields(publish),
+        ...buildProfileVersionFields(
+          resolved,
+          selectedVersion?.enabledToolNamespaces ?? [],
+          publish,
+        ),
       }),
     onSuccess: (res, publish) => {
       setSelectedSlug(resolved.resolvedSlug.trim() || activeProfile?.slug || "");
@@ -184,7 +170,7 @@ export function useProfileEditor(
         targetSlug,
         activeProfile!.slug,
         selectedVersion!.id,
-        buildVersionFields(publish),
+        buildProfileVersionFields(resolved, selectedVersion?.enabledToolNamespaces ?? [], publish),
       ),
     onSuccess: (res, publish) => {
       setSelectedVersionId(res.version.id);
