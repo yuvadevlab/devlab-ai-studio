@@ -46,6 +46,7 @@ export type {
   StudioProvider,
   StudioRunAttempt,
   StudioStarterPrompt,
+  StudioToolExecution,
 } from "./studio-api.types";
 
 export { purgePortalSession } from "./portal-session";
@@ -225,26 +226,24 @@ export function publishProfileVersion(
   );
 }
 
+type AnalyticsRoute = (typeof StudioApiRoute)["ANALYTICS_SUMMARY" | "ANALYTICS_RUNS"];
+
+function buildAnalyticsUrl(appSlug: string, route: AnalyticsRoute): string {
+  return buildStudioApiUrl(
+    getApiBaseUrl(),
+    StudioApiRoute.APPS,
+    appSlug,
+    StudioApiRoute.ANALYTICS,
+    route,
+  );
+}
+
 export function fetchAnalyticsSummary(appSlug: string): Promise<StudioAnalyticsSummary> {
   return requestJson<StudioAnalyticsSummary>(
-    buildStudioApiUrl(
-      getApiBaseUrl(),
-      StudioApiRoute.APPS,
-      appSlug,
-      StudioApiRoute.ANALYTICS,
-      StudioApiRoute.ANALYTICS_SUMMARY,
-    ),
+    buildAnalyticsUrl(appSlug, StudioApiRoute.ANALYTICS_SUMMARY),
   );
 }
 
 export function fetchRecentRuns(appSlug: string): Promise<StudioAgentRun[]> {
-  return requestJson<StudioAgentRun[]>(
-    buildStudioApiUrl(
-      getApiBaseUrl(),
-      StudioApiRoute.APPS,
-      appSlug,
-      StudioApiRoute.ANALYTICS,
-      StudioApiRoute.ANALYTICS_RUNS,
-    ),
-  );
+  return requestJson<StudioAgentRun[]>(buildAnalyticsUrl(appSlug, StudioApiRoute.ANALYTICS_RUNS));
 }

@@ -17,7 +17,6 @@ import {
   StudioPageHeader,
   StudioPanel,
   StudioStatusPill,
-  StudioStatusTone,
   Table,
   TableBody,
   TableCell,
@@ -36,7 +35,12 @@ import {
   fetchProviders,
   fetchRecentRuns,
 } from "@/lib/studio-api";
-import { resolveRunModel, resolveRunTone } from "./overview.helpers";
+import {
+  buildRunCostSparklinePoints,
+  resolveErrorRateTone,
+  resolveRunModel,
+  resolveRunTone,
+} from "./overview.helpers";
 
 /** Gateway overview feature: 4 KPI cards, recent runs table, and top models by cost. */
 export function OverviewFeature() {
@@ -89,6 +93,14 @@ export function OverviewFeature() {
 
   const activeAppsCount = apps.filter((app) => app.isActive).length;
   const totalTokens = (summary?.totalTokensIn ?? 0) + (summary?.totalTokensOut ?? 0);
+  const errorRatePercent =
+    summary && summary.totalRuns > 0 ? (summary.failedRuns / summary.totalRuns) * 100 : null;
+  const errorRateLabel =
+    errorRatePercent === null
+      ? STUDIO_WEB_COPY.OVERVIEW.STATUS_NO_RUNS
+      : STUDIO_WEB_COPY.OVERVIEW.STATUS_ERROR_RATE.replace("{rate}", errorRatePercent.toFixed(1));
+  const errorRateTone = resolveErrorRateTone(errorRatePercent);
+  const costSparklinePoints = buildRunCostSparklinePoints(runs);
 
   return (
     <div className="studio-page">
@@ -96,12 +108,7 @@ export function OverviewFeature() {
         eyebrow={STUDIO_WEB_COPY.OVERVIEW.EYEBROW}
         title={STUDIO_WEB_COPY.OVERVIEW.TITLE}
         subtitle={STUDIO_WEB_COPY.OVERVIEW.SUBTITLE}
-        action={
-          <StudioStatusPill
-            tone={StudioStatusTone.SUCCESS}
-            label={STUDIO_WEB_COPY.OVERVIEW.STATUS_OPERATIONAL}
-          />
-        }
+        action={<StudioStatusPill tone={errorRateTone} label={errorRateLabel} />}
       />
 
       {!targetSlug ? (
@@ -133,7 +140,7 @@ export function OverviewFeature() {
               windowLabel={STUDIO_WEB_COPY.OVERVIEW.KPI_WINDOW}
               value={`$${(summary?.totalCostUsd ?? 0).toFixed(4)}`}
               icon={<CircleDollarSign size={14} />}
-              sparklinePoints="1,20 10,17 17,19 24,11 31,14 39,6 47,10 55,4 64,8 73,2"
+              sparklinePoints={costSparklinePoints}
               footer={
                 <>
                   <span className="studio-kpi-delta">{totalTokens.toLocaleString()}</span>
@@ -153,12 +160,7 @@ export function OverviewFeature() {
               value={summary?.avgLatencyMs ?? 0}
               unit="ms"
               icon={<Clock3 size={14} />}
-              footer={
-                <StudioStatusPill
-                  tone={StudioStatusTone.SUCCESS}
-                  label={STUDIO_WEB_COPY.OVERVIEW.KPI_LATENCY_HEALTHY}
-                />
-              }
+              footer={<StudioStatusPill tone={errorRateTone} label={errorRateLabel} />}
             />
           </section>
 

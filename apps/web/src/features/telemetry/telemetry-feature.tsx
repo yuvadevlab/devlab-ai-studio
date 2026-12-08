@@ -16,25 +16,23 @@ import {
   StudioSelectField,
   StudioStatusPill,
   StudioStatusTone,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Trash2,
   toast,
 } from "@devlab-ai-studio/ui";
+import { StudioRunStatus } from "@devlab-ai-studio/shared-types";
 import { StudioQueryKey, StudioWebDefaults } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
-import { fetchApps, fetchRecentRuns } from "@/lib/studio-api";
+import { fetchApps, fetchRecentRuns, type StudioAgentRun } from "@/lib/studio-api";
 import {
+  buildTelemetrySummary,
   buildTelemetryHistogram,
   getRunLatency,
-  resolveTelemetryStatusTone,
   TELEMETRY_FILTER_ALL,
 } from "./telemetry.helpers";
+import { TelemetryRunDrawer } from "./telemetry-run-drawer";
+import { TelemetryRunsTable } from "./telemetry-runs-table";
+import { TelemetrySummaryCards } from "./telemetry-summary-cards";
 
 /** Live run telemetry stream and latency distribution histogram feature. */
 export function TelemetryFeature() {
@@ -42,6 +40,7 @@ export function TelemetryFeature() {
   const [statusFilter, setStatusFilter] = useState(TELEMETRY_FILTER_ALL);
   const [autoScroll, setAutoScroll] = useState(true);
   const [clearedAt, setClearedAt] = useState<number>(0);
+  const [selectedRun, setSelectedRun] = useState<StudioAgentRun | null>(null);
 
   const { data: apps = [] } = useQuery({ queryKey: [StudioQueryKey.APPS], queryFn: fetchApps });
   const targetSlug = activeAppSlug || apps[0]?.slug || "";
@@ -62,6 +61,7 @@ export function TelemetryFeature() {
   }, [runs, statusFilter, clearedAt]);
 
   const histogram = useMemo(() => buildTelemetryHistogram(visibleRuns), [visibleRuns]);
+  const summary = useMemo(() => buildTelemetrySummary(visibleRuns), [visibleRuns]);
 
   const exportCsv = () => {
     const rows = [
@@ -112,6 +112,7 @@ export function TelemetryFeature() {
         <LoadingState message={STUDIO_WEB_COPY.COMMON.LOADING} />
       ) : (
         <>
+          <TelemetrySummaryCards summary={summary} />
           <section className="studio-terminal">
             <div className="studio-telemetry-toolbar">
               <div className="studio-filter-box">
@@ -120,10 +121,19 @@ export function TelemetryFeature() {
                   value={statusFilter}
                   onValueChange={setStatusFilter}
                   options={[
-                    { value: "all", label: STUDIO_WEB_COPY.COMMON.ALL_STATUSES },
-                    { value: "SUCCESS", label: STUDIO_WEB_COPY.OVERVIEW.STATUS_SUCCESS },
-                    { value: "RUNNING", label: STUDIO_WEB_COPY.OVERVIEW.STATUS_STREAMING },
-                    { value: "FAILED", label: STUDIO_WEB_COPY.OVERVIEW.STATUS_ERROR },
+                    { value: TELEMETRY_FILTER_ALL, label: STUDIO_WEB_COPY.COMMON.ALL_STATUSES },
+                    {
+                      value: StudioRunStatus.SUCCESS,
+                      label: STUDIO_WEB_COPY.OVERVIEW.STATUS_SUCCESS,
+                    },
+                    {
+                      value: StudioRunStatus.RUNNING,
+                      label: STUDIO_WEB_COPY.OVERVIEW.STATUS_STREAMING,
+                    },
+                    {
+                      value: StudioRunStatus.FAILED,
+                      label: STUDIO_WEB_COPY.OVERVIEW.STATUS_ERROR,
+                    },
                   ]}
                 />
               </div>
@@ -152,51 +162,7 @@ export function TelemetryFeature() {
                   description={STUDIO_WEB_COPY.TELEMETRY.EMPTY_DESC}
                 />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date &amp; Time</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_PROFILE}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_MODEL}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_TOKENS}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_COST}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_LATENCY}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_STATUS}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visibleRuns.map((run) => {
-                      const model =
-                        run.attempts?.[run.attempts.length - 1]?.model?.modelId ??
-                        run.finalModelId ??
-                        "—";
-                      return (
-                        <TableRow key={run.id}>
-                          <TableCell className="studio-muted-label">
-                            {new Date(run.createdAt).toLocaleString()}
-                          </TableCell>
-                          <TableCell className="studio-mono">
-                            {run.profile?.slug ?? run.profileSlug ?? "—"}
-                          </TableCell>
-                          <TableCell className="studio-mono">{model}</TableCell>
-                          <TableCell className="studio-muted-label">
-                            {run.tokensIn.toLocaleString()} / {run.tokensOut.toLocaleString()}
-                          </TableCell>
-                          <TableCell className="studio-mono">
-                            ${Number(run.totalCostUsd ?? 0).toFixed(4)}
-                          </TableCell>
-                          <TableCell className="studio-mono">{getRunLatency(run)} ms</TableCell>
-                          <TableCell>
-                            <StudioStatusPill
-                              tone={resolveTelemetryStatusTone(run.status)}
-                              label={run.status}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                <TelemetryRunsTable runs={visibleRuns} onSelectRun={setSelectedRun} />
               )}
             </div>
 
@@ -225,12 +191,13 @@ export function TelemetryFeature() {
             <StudioLatencyHistogram
               ariaLabel={STUDIO_WEB_COPY.TELEMETRY.HISTOGRAM_ARIA}
               buckets={histogram.buckets}
-              minLabel="0 ms"
-              maxLabel="15,000+ ms"
-              p50Label={`${histogram.p50} ms`}
-              p95Label={`${histogram.p95} ms`}
+              minLabel={STUDIO_WEB_COPY.TELEMETRY.HISTOGRAM_MIN}
+              maxLabel={STUDIO_WEB_COPY.TELEMETRY.HISTOGRAM_MAX}
+              p50Label={`${histogram.p50} ${STUDIO_WEB_COPY.TELEMETRY.MS}`}
+              p95Label={`${histogram.p95} ${STUDIO_WEB_COPY.TELEMETRY.MS}`}
             />
           </StudioPanel>
+          <TelemetryRunDrawer run={selectedRun} onClose={() => setSelectedRun(null)} />
         </>
       )}
     </div>

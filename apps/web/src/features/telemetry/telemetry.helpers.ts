@@ -30,6 +30,51 @@ export function getRunLatency(run: StudioAgentRun): number {
   return run.durationMs ?? run.latencyMs ?? 0;
 }
 
+export interface TelemetrySummary {
+  totalSpendUsd: number;
+  cacheHitPercent: number;
+  averageTtftMs: number | null;
+  averageLatencyMs: number;
+  errorRatePercent: number | null;
+}
+
+/** Computes request-window KPIs from the loaded telemetry runs. */
+export function buildTelemetrySummary(runs: StudioAgentRun[]): TelemetrySummary {
+  const totalTokensIn = runs.reduce((total, run) => total + run.tokensIn, 0);
+  const cachedTokens = Math.min(
+    totalTokensIn,
+    runs.reduce((total, run) => total + run.cachedTokens, 0),
+  );
+  const ttftValues = runs
+    .map(
+      (run) =>
+        run.ttftMs ??
+        run.attempts?.find((attempt) => attempt.ttftMs !== null && attempt.ttftMs !== undefined)
+          ?.ttftMs,
+    )
+    .filter((value): value is number => value !== null && value !== undefined);
+  const completedRuns = runs.filter((run) => run.status.toUpperCase() !== StudioRunStatus.RUNNING);
+  const errors = completedRuns.filter((run) => {
+    const status = run.status.toUpperCase();
+    return status !== StudioRunStatus.SUCCESS && status !== StudioRunStatus.RECOVERED;
+  }).length;
+  const latencyValues = completedRuns.map(getRunLatency).filter((value) => value > 0);
+
+  return {
+    totalSpendUsd: runs.reduce((total, run) => total + Number(run.totalCostUsd || 0), 0),
+    cacheHitPercent: totalTokensIn > 0 ? (cachedTokens / totalTokensIn) * 100 : 0,
+    averageTtftMs:
+      ttftValues.length > 0
+        ? ttftValues.reduce((total, value) => total + value, 0) / ttftValues.length
+        : null,
+    averageLatencyMs:
+      latencyValues.length > 0
+        ? latencyValues.reduce((total, value) => total + value, 0) / latencyValues.length
+        : 0,
+    errorRatePercent: completedRuns.length > 0 ? (errors / completedRuns.length) * 100 : null,
+  };
+}
+
 /** Bins run latencies into 12 buckets (0–15,000+ ms) and computes p50/p95. */
 export function buildTelemetryHistogram(runs: StudioAgentRun[]): {
   buckets: StudioHistogramBucket[];

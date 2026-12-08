@@ -6,12 +6,7 @@
 
 import crypto from "node:crypto";
 import { Injectable } from "@nestjs/common";
-import {
-  POLICY_BOUNDS,
-  StudioAttemptStatus,
-  StudioDomainError,
-  TelemetryEventType,
-} from "@devlab-ai-studio/shared-types";
+import { POLICY_BOUNDS, StudioDomainError } from "@devlab-ai-studio/shared-types";
 import type { GatewayRunRequest, ResolvedModelTarget } from "@devlab-ai-studio/validation";
 import {
   AgentExecutionStatus,
@@ -20,10 +15,10 @@ import {
   type AgentStreamEvent,
 } from "@yuva-devlab/agent-protocol";
 import { Logger } from "@yuva-devlab/logger";
-import { GATEWAY_LIMITS } from "../../config/gateway.constants";
 import { ProfileCacheService } from "../../common/cache/profile-cache.service";
 import { TelemetryPublisherService } from "../../common/telemetry/telemetry-publisher.service";
 import { GatewayToolRunnerService, type GatewayEventSink } from "./gateway-tool-runner.service";
+import { executeGatewayModelCandidates } from "./gateway-model-attempts.helper";
 import {
   buildAssistantToolCallMessage,
   buildGatewayUsageEvent,
@@ -31,7 +26,7 @@ import {
   emitRunFailureAndDone,
   finalizeGatewayRun,
 } from "./gateway-usage.helper";
-import { executeToolAwareModelStream, type GatewayChatMessage } from "./llm-tool-stream.executor";
+import type { GatewayChatMessage } from "./llm-tool-stream.executor";
 import type { McpRequestContext } from "./mcp-client.service";
 import { compileResponseStyleDirective } from "./response-style.helper";
 import { RunEventStoreService } from "./run-event-store.service";
@@ -137,65 +132,32 @@ export class GatewayService {
         (t) => !failedTargetKeys.has(`${t.provider}:${t.modelId}`),
       );
       const candidates = activeTargets.length > 0 ? activeTargets : targets;
-      let turnResult: Awaited<ReturnType<typeof executeToolAwareModelStream>> | undefined;
-      for (const target of candidates) {
-        const turnAttemptStart = Date.now();
-        const isFallback = target.modelId !== resolved.primaryModel.modelId;
-        try {
-          turnResult = await executeToolAwareModelStream(
-            target,
-            {
-              messages,
-              tools,
-              temperature: resolved.policy.temperature,
-              maxTokens: resolved.policy.maxTokens,
-              promptCacheKey: mcpContext.conversationId ?? runId,
-            },
-            {
-              signal,
-              onDelta: (content) => emit({ type: AgentStreamEventType.TOKEN, content }),
-              onReasoning: (content) => emit({ type: AgentStreamEventType.REASONING, content }),
-            },
-          );
-          usedTarget = target;
-          this.telemetry.publish({
-            type: TelemetryEventType.ATTEMPT_RECORDED,
-            runId,
-            providerId: target.providerId,
-            modelId: target.id,
-            attemptIndex: attemptIndex++,
-            isFallback,
-            ttftMs: turnResult.ttftMs,
-            latencyMs: Date.now() - turnAttemptStart,
-            status: StudioAttemptStatus.SUCCESS,
-            tokensIn: turnResult.inputTokens,
-            tokensOut: turnResult.outputTokens,
-            costUsd: 0,
-          });
-          break;
-        } catch (err) {
-          lastError = (err as Error).message;
-          failedTargetKeys.add(`${target.provider}:${target.modelId}`);
-          this.telemetry.publish({
-            type: TelemetryEventType.ATTEMPT_RECORDED,
-            runId,
-            providerId: target.providerId,
-            modelId: target.id,
-            attemptIndex: attemptIndex++,
-            isFallback,
-            latencyMs: Date.now() - turnAttemptStart,
-            status: StudioAttemptStatus.ERROR,
-            errorCode: lastError.slice(0, GATEWAY_LIMITS.ERROR_CODE_MAX_CHARS),
-            tokensIn: 0,
-            tokensOut: 0,
-            costUsd: 0,
-          });
+      const attemptResult = await executeGatewayModelCandidates({
+        candidates,
+        primaryModelId: resolved.primaryModel.modelId,
+        attemptIndex,
+        lastError,
+        failedTargetKeys,
+        runId,
+        messages,
+        tools,
+        temperature: resolved.policy.temperature,
+        maxTokens: resolved.policy.maxTokens,
+        promptCacheKey: mcpContext.conversationId ?? runId,
+        signal,
+        onDelta: (content) => emit({ type: AgentStreamEventType.TOKEN, content }),
+        onReasoning: (content) => emit({ type: AgentStreamEventType.REASONING, content }),
+        publish: (event) => this.telemetry.publish(event),
+        onFailure: (target, message) => {
           this.logger.warn(
-            `[executeRun] Target ${target.provider}/${target.modelId} failed: ${lastError}`,
+            `[executeRun] Target ${target.provider}/${target.modelId} failed: ${message}`,
           );
-          if (signal.aborted) break;
-        }
-      }
+        },
+      });
+      const { turnResult } = attemptResult;
+      attemptIndex = attemptResult.attemptIndex;
+      lastError = attemptResult.lastError;
+      if (attemptResult.usedTarget) usedTarget = attemptResult.usedTarget;
 
       if (!turnResult) {
         await this.telemetry.flush();

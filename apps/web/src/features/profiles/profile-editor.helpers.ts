@@ -29,6 +29,31 @@ export function presetToTemperature(preset: AgentCreativityPreset): number {
   return 0.1;
 }
 
+/** Builds the API payload while retaining namespaces from the selected version. */
+export function buildProfileVersionFields(
+  resolved: ReturnType<typeof resolveProfileFields>,
+  enabledToolNamespaces: string[],
+  publish: boolean,
+) {
+  return {
+    name: resolved.resolvedName.trim(),
+    primaryModelId: resolved.resolvedPrimaryModelId,
+    fastModelId: resolved.resolvedFastModelId || null,
+    qualityModelId: resolved.resolvedQualityModelId || null,
+    fallbackModelIds: resolved.resolvedFallbacks,
+    starterPrompts: resolved.resolvedStarterPrompts,
+    creativityPreset: resolved.resolvedPreset,
+    temperature: presetToTemperature(resolved.resolvedPreset),
+    maxTurns: resolved.resolvedMaxTurns,
+    maxTokens: resolved.resolvedMaxTokens,
+    featureFlags: resolved.resolvedFeatureFlags,
+    enabledToolNamespaces,
+    systemPrompt: resolved.resolvedSystemPrompt,
+    responseStyle: resolved.resolvedResponseStyle,
+    publish,
+  };
+}
+
 /** Resolves effective form field values by layering local overrides onto the selected version. */
 export function resolveProfileFields(
   isNew: boolean,

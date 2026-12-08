@@ -41,6 +41,7 @@ export class AnalyticsRepository {
             provider: { select: { slug: true, name: true } },
           },
         },
+        toolExecutions: { orderBy: { createdAt: "asc" } },
         feedbacks: true,
       },
       orderBy: { createdAt: "desc" },

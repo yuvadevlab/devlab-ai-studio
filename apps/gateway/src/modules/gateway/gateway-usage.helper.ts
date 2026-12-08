@@ -27,7 +27,13 @@ export function buildGatewayUsageEvent(params: {
   startedAt: number;
   firstTtftMs?: number;
   totalToolCalls: number;
-}): { event: AgentStreamEvent; costUsd: number; durationMs: number } {
+}): {
+  event: AgentStreamEvent;
+  costUsd: number;
+  durationMs: number;
+  cachedTokens: number;
+  ttftMs?: number;
+} {
   const {
     totalInputTokens,
     totalOutputTokens,
@@ -60,6 +66,8 @@ export function buildGatewayUsageEvent(params: {
   return {
     costUsd,
     durationMs,
+    cachedTokens: totalCachedTokens,
+    ttftMs: firstTtftMs,
     event: {
       type: AgentStreamEventType.USAGE,
       tokensIn: totalInputTokens,
@@ -178,6 +186,8 @@ export function finalizeGatewayRun(params: {
     durationMs: usageSummary.durationMs,
     tokensIn: params.totalInputTokens,
     tokensOut: params.totalOutputTokens,
+    cachedTokens: usageSummary.cachedTokens,
+    ttftMs: usageSummary.ttftMs,
     reasoningTokens: params.totalReasoningTokens,
     totalCostUsd: usageSummary.costUsd,
     errorCode: finalSuccess ? undefined : lastError.slice(0, GATEWAY_LIMITS.ERROR_CODE_MAX_CHARS),
