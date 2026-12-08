@@ -439,8 +439,8 @@ importers:
         specifier: ^2.3.0
         version: 2.3.0
       '@yuva-devlab/ui':
-        specifier: ^5.2.1
-        version: 5.2.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@2.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)
+        specifier: ^5.2.2
+        version: 5.2.2(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@2.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)
       lucide-react:
         specifier: ^0.575.0
         version: 0.575.0(react@19.3.1)
@@ -2717,8 +2717,8 @@ packages:
   '@yuva-devlab/tokens@2.3.0':
     resolution: {integrity: sha512-Qb37U27XyJUG4Da/A2Qdv117Fl1EIgk5LP/HjMcRpds6TAMdJlNbQ8x6XKBnWY5KYj09BPd5tltN8W5GglHvnQ==}
 
-  '@yuva-devlab/ui@5.2.1':
-    resolution: {integrity: sha512-JZ/gb4Neo27nQJMxMCtK8d5rcSZzs0Qdw3Jq3EnZvaOOo7N4gaGFpy+D+lQY3mSAKUhexF/AiSW7wn0o+HKjOg==}
+  '@yuva-devlab/ui@5.2.2':
+    resolution: {integrity: sha512-lsVvPqkrkDkakhea9AHYcu6ZaurtBWmnP2ZzYR1+xDi35LSr+acO4tD/7qMWGIcYbzB2dg0MRo/lvRUoPEp5ZA==}
     peerDependencies:
       '@yuva-devlab/tokens': '>=2.3.0'
       react: ^19.0.0
@@ -7937,7 +7937,7 @@ snapshots:
 
   '@yuva-devlab/tokens@2.3.0': {}
 
-  '@yuva-devlab/ui@5.2.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@2.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)':
+  '@yuva-devlab/ui@5.2.2(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@2.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)':
     dependencies:
       '@radix-ui/react-accordion': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-alert-dialog': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
