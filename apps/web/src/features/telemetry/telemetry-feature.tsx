@@ -16,64 +16,25 @@ import {
   StudioSelectField,
   StudioStatusPill,
   StudioStatusTone,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Trash2,
   toast,
-  type StudioHistogramBucket,
 } from "@devlab-ai-studio/ui";
-import { StudioRunStatus } from "@devlab-ai-studio/shared-types";
 import { StudioQueryKey, StudioWebDefaults } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
-import { fetchApps, fetchRecentRuns, type StudioAgentRun } from "@/lib/studio-api";
-
-const TELEMETRY_FILTER_ALL = "all";
-const HISTOGRAM_STEP_MS = 1_250;
-const HISTOGRAM_BUCKET_COUNT = 12;
-const P50_QUANTILE = 0.5;
-const P95_QUANTILE = 0.95;
-
-function resolveStatusTone(status: string): StudioStatusTone {
-  const upper = status.toUpperCase();
-  if (upper === StudioRunStatus.SUCCESS || upper === StudioRunStatus.RECOVERED) {
-    return StudioStatusTone.SUCCESS;
-  }
-  if (upper === StudioRunStatus.RUNNING) {
-    return StudioStatusTone.STREAMING;
-  }
-  return StudioStatusTone.ERROR;
-}
-
-function getRunLatency(run: StudioAgentRun): number {
-  return run.durationMs ?? run.latencyMs ?? 0;
-}
-
-function buildHistogram(runs: StudioAgentRun[]): {
-  buckets: StudioHistogramBucket[];
-  p50: number;
-  p95: number;
-} {
-  const counts = new Array<number>(HISTOGRAM_BUCKET_COUNT).fill(0);
-  const latencies = runs.map(getRunLatency).sort((a, b) => a - b);
-
-  for (const ms of latencies) {
-    const idx = Math.min(HISTOGRAM_BUCKET_COUNT - 1, Math.floor(ms / HISTOGRAM_STEP_MS));
-    counts[idx] = (counts[idx] ?? 0) + 1;
-  }
-
-  const maxCount = Math.max(1, ...counts);
-  const buckets = counts.map((count, index) => ({
-    label: String(index * HISTOGRAM_STEP_MS),
-    count,
-    heightPercent: (count / maxCount) * 100,
-  }));
-
-  const p50 =
-    latencies.length > 0 ? (latencies[Math.floor(latencies.length * P50_QUANTILE)] ?? 0) : 0;
-  const p95 =
-    latencies.length > 0 ? (latencies[Math.floor(latencies.length * P95_QUANTILE)] ?? 0) : 0;
-
-  return { buckets, p50, p95 };
-}
+import { fetchApps, fetchRecentRuns } from "@/lib/studio-api";
+import {
+  buildTelemetryHistogram,
+  getRunLatency,
+  resolveTelemetryStatusTone,
+  TELEMETRY_FILTER_ALL,
+} from "./telemetry.helpers";
 
 /** Live run telemetry stream and latency distribution histogram feature. */
 export function TelemetryFeature() {
@@ -100,7 +61,7 @@ export function TelemetryFeature() {
     });
   }, [runs, statusFilter, clearedAt]);
 
-  const histogram = useMemo(() => buildHistogram(visibleRuns), [visibleRuns]);
+  const histogram = useMemo(() => buildTelemetryHistogram(visibleRuns), [visibleRuns]);
 
   const exportCsv = () => {
     const rows = [
@@ -183,7 +144,7 @@ export function TelemetryFeature() {
               </div>
             </div>
 
-            <div className="studio-log-window" role="log" aria-live="polite">
+            <div className="studio-log-window" role="region" aria-live="polite">
               {visibleRuns.length === 0 ? (
                 <EmptyState
                   icon={<Activity size={18} />}
@@ -191,28 +152,51 @@ export function TelemetryFeature() {
                   description={STUDIO_WEB_COPY.TELEMETRY.EMPTY_DESC}
                 />
               ) : (
-                visibleRuns.map((run) => {
-                  const model =
-                    run.attempts?.[run.attempts.length - 1]?.model?.modelId ??
-                    run.finalModelId ??
-                    "—";
-                  return (
-                    <div className="studio-log-row" key={run.id}>
-                      <span className="studio-muted-label">
-                        {new Date(run.createdAt).toLocaleTimeString()}
-                      </span>
-                      <span className="studio-mono">
-                        {run.profile?.slug ?? run.profileSlug ?? "—"}
-                      </span>
-                      <span className="studio-mono">{model}</span>
-                      <span className="studio-muted-label">
-                        {(run.tokensIn + run.tokensOut).toLocaleString()} tk
-                      </span>
-                      <span className="studio-muted-label">{getRunLatency(run)} ms</span>
-                      <StudioStatusPill tone={resolveStatusTone(run.status)} label={run.status} />
-                    </div>
-                  );
-                })
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date &amp; Time</TableHead>
+                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_PROFILE}</TableHead>
+                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_MODEL}</TableHead>
+                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_TOKENS}</TableHead>
+                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_COST}</TableHead>
+                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_LATENCY}</TableHead>
+                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_STATUS}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visibleRuns.map((run) => {
+                      const model =
+                        run.attempts?.[run.attempts.length - 1]?.model?.modelId ??
+                        run.finalModelId ??
+                        "—";
+                      return (
+                        <TableRow key={run.id}>
+                          <TableCell className="studio-muted-label">
+                            {new Date(run.createdAt).toLocaleString()}
+                          </TableCell>
+                          <TableCell className="studio-mono">
+                            {run.profile?.slug ?? run.profileSlug ?? "—"}
+                          </TableCell>
+                          <TableCell className="studio-mono">{model}</TableCell>
+                          <TableCell className="studio-muted-label">
+                            {run.tokensIn.toLocaleString()} / {run.tokensOut.toLocaleString()}
+                          </TableCell>
+                          <TableCell className="studio-mono">
+                            ${Number(run.totalCostUsd ?? 0).toFixed(4)}
+                          </TableCell>
+                          <TableCell className="studio-mono">{getRunLatency(run)} ms</TableCell>
+                          <TableCell>
+                            <StudioStatusPill
+                              tone={resolveTelemetryStatusTone(run.status)}
+                              label={run.status}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
               )}
             </div>
 
@@ -242,7 +226,7 @@ export function TelemetryFeature() {
               ariaLabel={STUDIO_WEB_COPY.TELEMETRY.HISTOGRAM_ARIA}
               buckets={histogram.buckets}
               minLabel="0 ms"
-              maxLabel="2,200+ ms"
+              maxLabel="15,000+ ms"
               p50Label={`${histogram.p50} ms`}
               p95Label={`${histogram.p95} ms`}
             />
