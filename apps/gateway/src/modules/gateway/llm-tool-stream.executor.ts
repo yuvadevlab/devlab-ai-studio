@@ -9,6 +9,17 @@ import type { ResolvedModelTarget } from "@devlab-ai-studio/validation";
 import { HttpHeader, HttpHeaderValue, HttpMethod } from "@devlab-ai-studio/shared-types";
 import { executeModelStream } from "./llm-stream.executor";
 import type { McpToolDefinition } from "./mcp-client.service";
+import {
+  accumulateToolCallDeltas,
+  buildOpenAiTools,
+  parseJsonObject,
+  toApiToolName,
+  type DeltaToolCallChunk,
+  type RawToolCallAccumulator,
+  type StreamedToolCall,
+} from "./llm-tool-stream.helpers";
+
+export type { StreamedToolCall };
 
 export interface GatewayChatMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -18,13 +29,8 @@ export interface GatewayChatMessage {
     id: string;
     type: "function";
     function: { name: string; arguments: string };
+    extra_content?: Record<string, unknown>;
   }>;
-}
-
-export interface StreamedToolCall {
-  id: string;
-  name: string;
-  arguments: Record<string, unknown>;
 }
 
 export interface ToolAwareStreamCallbacks {
@@ -45,26 +51,8 @@ export interface ToolAwareStreamResult {
   ttftMs?: number;
 }
 
-interface RawToolCallAccumulator {
-  id: string;
-  name: string;
-  argumentsText: string;
-}
-
 function isAnthropicNativeEndpoint(baseUrl: string): boolean {
   return baseUrl.includes("api.anthropic.com");
-}
-
-function parseJsonObject(raw: string): Record<string, unknown> {
-  if (!raw.trim()) return {};
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : { value: parsed };
-  } catch {
-    return { raw };
-  }
 }
 
 export async function executeToolAwareModelStream(
@@ -125,10 +113,18 @@ export async function executeToolAwareModelStream(
     headers[HttpHeader.AUTHORIZATION] = `${HttpHeaderValue.BEARER_PREFIX}${target.apiKey}`;
   }
 
-  const openAiTools = params.tools.map((tool) => ({
-    type: "function",
-    function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
-  }));
+  const { openAiTools, apiToMcpName } = buildOpenAiTools(params.tools);
+
+  const serializedMessages = params.messages.map((msg) => {
+    if (!msg.tool_calls?.length) return msg;
+    return {
+      ...msg,
+      tool_calls: msg.tool_calls.map((tc) => ({
+        ...tc,
+        function: { ...tc.function, name: toApiToolName(tc.function.name) },
+      })),
+    };
+  });
 
   const response = await fetch(endpoint, {
     method: HttpMethod.POST,
@@ -136,7 +132,7 @@ export async function executeToolAwareModelStream(
     signal: callbacks.signal,
     body: JSON.stringify({
       model: target.modelId,
-      messages: params.messages,
+      messages: serializedMessages,
       tools: openAiTools,
       tool_choice: "auto",
       temperature: params.temperature,
@@ -161,7 +157,8 @@ export async function executeToolAwareModelStream(
   let cachedTokens = 0;
   let reasoningTokens = 0;
   let totalTokens = 0;
-  const toolAcc = new Map<number, RawToolCallAccumulator>();
+  const toolAcc = new Map<string, RawToolCallAccumulator>();
+  const idToAccKey = new Map<string, string>();
 
   while (true) {
     const { done, value } = await reader.read();
@@ -181,6 +178,13 @@ export async function executeToolAwareModelStream(
         parsed = JSON.parse(dataStr) as Record<string, unknown>;
       } catch {
         continue;
+      }
+
+      if (parsed.error && typeof parsed.error === "object") {
+        const errObj = parsed.error as { message?: string; code?: string };
+        throw new Error(
+          `Model stream error${errObj.code ? ` (${errObj.code})` : ""}: ${errObj.message ?? JSON.stringify(parsed.error).slice(0, 200)}`,
+        );
       }
 
       const usage = parsed.usage as
@@ -209,6 +213,7 @@ export async function executeToolAwareModelStream(
                 index?: number;
                 id?: string;
                 function?: { name?: string; arguments?: string };
+                extra_content?: Record<string, unknown>;
               }>;
             };
           }>
@@ -230,25 +235,19 @@ export async function executeToolAwareModelStream(
       }
 
       if (Array.isArray(delta.tool_calls)) {
-        for (const tc of delta.tool_calls) {
-          const idx = tc.index ?? 0;
-          const existing = toolAcc.get(idx) ?? {
-            id: tc.id ?? `call_${idx}_${Date.now()}`,
-            name: "",
-            argumentsText: "",
-          };
-          if (tc.id) existing.id = tc.id;
-          if (tc.function?.name) existing.name += tc.function.name;
-          if (tc.function?.arguments) existing.argumentsText += tc.function.arguments;
-          toolAcc.set(idx, existing);
-        }
+        accumulateToolCallDeltas(delta.tool_calls as DeltaToolCallChunk[], toolAcc, idToAccKey);
       }
     }
   }
 
   const toolCalls: StreamedToolCall[] = Array.from(toolAcc.values())
     .filter((t) => Boolean(t.name))
-    .map((t) => ({ id: t.id, name: t.name, arguments: parseJsonObject(t.argumentsText) }));
+    .map((t) => ({
+      id: t.id,
+      name: apiToMcpName.get(t.name) ?? t.name,
+      arguments: parseJsonObject(t.argumentsText),
+      ...(t.extraContent ? { extraContent: t.extraContent } : {}),
+    }));
 
   return {
     text,
