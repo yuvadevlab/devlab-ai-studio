@@ -3,7 +3,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useDevLabAuth } from "@yuva-devlab/auth-client";
 import {
   Boxes,
   Button,
@@ -12,6 +11,7 @@ import {
   LoadingState,
   Plus,
   SearchInput,
+  Show,
   StudioPageHeader,
   StudioPanel,
   StudioSelectField,
@@ -26,7 +26,7 @@ import {
   upsertModel,
   type StudioModel,
 } from "@/lib/studio-api";
-import { isPlatformAdmin } from "@/lib/auth-roles";
+import { useStudioAccess } from "@/lib/auth-roles";
 import { notifyStudioError } from "@/lib/studio-error";
 import { ModelFormDrawer } from "./model-drawer";
 import { ModelsTable } from "./models-table";
@@ -38,8 +38,7 @@ import {
 
 /** Model catalog screen displaying registered models, optionally scoped to a provider slug. */
 export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
-  const { user } = useDevLabAuth();
-  const isAdmin = isPlatformAdmin(user);
+  const { canManagePlatform: isAdmin } = useStudioAccess();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -140,11 +139,11 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
         count={providerSlug ? filteredModels.length : models.length}
         subtitle={STUDIO_WEB_COPY.MODELS.SUBTITLE}
         action={
-          isAdmin ? (
+          <Show when={isAdmin}>
             <Button onClick={() => openDrawer()} disabled={providers.length === 0}>
               <Plus size={15} /> {STUDIO_WEB_COPY.MODELS.ADD_CTA}
             </Button>
-          ) : undefined
+          </Show>
         }
       />
 
@@ -152,7 +151,23 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
         title={scopedProvider ? scopedProvider.name : STUDIO_WEB_COPY.MODELS.TITLE}
         headerAction={
           <div className="studio-filter-controls">
-            {providerSlug ? (
+            <Show
+              when={Boolean(providerSlug)}
+              fallback={
+                <div className="studio-filter-box">
+                  <StudioSelectField
+                    ariaLabel={STUDIO_WEB_COPY.MODELS.FIELD_PROVIDER}
+                    value={providerFilter}
+                    onValueChange={setProviderFilter}
+                    placeholder={STUDIO_WEB_COPY.MODELS.ALL_PROVIDERS}
+                    options={[
+                      { value: ALL_PROVIDERS_FILTER, label: STUDIO_WEB_COPY.MODELS.ALL_PROVIDERS },
+                      ...providers.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                  />
+                </div>
+              }
+            >
               <Button
                 variant="outline"
                 size="sm"
@@ -160,20 +175,7 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
               >
                 {STUDIO_WEB_COPY.MODELS.ALL_PROVIDERS}
               </Button>
-            ) : (
-              <div className="studio-filter-box">
-                <StudioSelectField
-                  ariaLabel={STUDIO_WEB_COPY.MODELS.FIELD_PROVIDER}
-                  value={providerFilter}
-                  onValueChange={setProviderFilter}
-                  placeholder={STUDIO_WEB_COPY.MODELS.ALL_PROVIDERS}
-                  options={[
-                    { value: ALL_PROVIDERS_FILTER, label: STUDIO_WEB_COPY.MODELS.ALL_PROVIDERS },
-                    ...providers.map((p) => ({ value: p.id, label: p.name })),
-                  ]}
-                />
-              </div>
-            )}
+            </Show>
             <SearchInput
               wrapperClassName="studio-search-box"
               aria-label={STUDIO_WEB_COPY.MODELS.SEARCH_PLACEHOLDER}
@@ -184,33 +186,39 @@ export function ModelsFeature({ providerSlug }: { providerSlug?: string }) {
           </div>
         }
       >
-        {isLoading ? (
-          <LoadingState message={STUDIO_WEB_COPY.COMMON.LOADING} />
-        ) : filteredModels.length === 0 ? (
-          <EmptyState
-            icon={<Boxes size={19} />}
-            title={STUDIO_WEB_COPY.MODELS.EMPTY_TITLE}
-            description={STUDIO_WEB_COPY.MODELS.EMPTY_DESC}
-            action={
-              isAdmin && providers.length > 0 ? (
-                <Button onClick={() => openDrawer()}>
-                  <Plus size={14} /> {STUDIO_WEB_COPY.MODELS.ADD_CTA}
-                </Button>
-              ) : undefined
+        <Show
+          when={!isLoading}
+          fallback={<LoadingState message={STUDIO_WEB_COPY.COMMON.LOADING} />}
+        >
+          <Show
+            when={filteredModels.length > 0}
+            fallback={
+              <EmptyState
+                icon={<Boxes size={19} />}
+                title={STUDIO_WEB_COPY.MODELS.EMPTY_TITLE}
+                description={STUDIO_WEB_COPY.MODELS.EMPTY_DESC}
+                action={
+                  <Show when={isAdmin && providers.length > 0}>
+                    <Button onClick={() => openDrawer()}>
+                      <Plus size={14} /> {STUDIO_WEB_COPY.MODELS.ADD_CTA}
+                    </Button>
+                  </Show>
+                }
+              />
             }
-          />
-        ) : (
-          <ModelsTable
-            models={filteredModels}
-            deleting={deleteMutation.isPending}
-            canManage={isAdmin}
-            onEdit={openDrawer}
-            onDelete={(id) => {
-              const found = models.find((m) => m.id === id);
-              setConfirmModel({ id, name: found?.displayName ?? id });
-            }}
-          />
-        )}
+          >
+            <ModelsTable
+              models={filteredModels}
+              deleting={deleteMutation.isPending}
+              canManage={isAdmin}
+              onEdit={openDrawer}
+              onDelete={(id) => {
+                const found = models.find((m) => m.id === id);
+                setConfirmModel({ id, name: found?.displayName ?? id });
+              }}
+            />
+          </Show>
+        </Show>
       </StudioPanel>
 
       <ModelFormDrawer
