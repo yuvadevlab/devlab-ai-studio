@@ -14,6 +14,21 @@ export class ProfilesRepository {
   }
 
   findProfilesByAppId(appId: string) {
+    const safeModelInclude = {
+      include: {
+        provider: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            baseUrl: true,
+            keyMask: true,
+            isActive: true,
+            archivedAt: true,
+          },
+        },
+      },
+    };
     return this.prisma.client.aiProfile.findMany({
       where: { appId },
       include: {
@@ -21,9 +36,9 @@ export class ProfilesRepository {
           orderBy: { version: "desc" },
           take: 50,
           include: {
-            primaryModel: { include: { provider: true } },
-            fastModel: { include: { provider: true } },
-            qualityModel: { include: { provider: true } },
+            primaryModel: safeModelInclude,
+            fastModel: safeModelInclude,
+            qualityModel: safeModelInclude,
           },
         },
       },

@@ -14,16 +14,27 @@ import {
 import { JwksValidator } from "@yuva-devlab/auth-server";
 import {
   CRYPTO_CONSTANTS,
+  GatewayCallerType,
   HttpHeader,
   HttpHeaderValue,
   HttpMethod,
+  PortalApiRoute,
+  SERVER_DEFAULTS,
 } from "@devlab-ai-studio/shared-types";
 import type { IncomingMessage } from "node:http";
 import { loadGatewayConfig } from "../../config/gateway-config";
 import { ProfileCacheService } from "../cache/profile-cache.service";
 
-const PORTAL_M2M_CACHE_TTL_MS = 60_000;
-const PORTAL_KEY_PREFIX = "dlk_";
+export interface GatewayAuthContext {
+  callerType: GatewayCallerType;
+  appSlug?: string;
+  tenantId?: string | null;
+  userId?: string;
+}
+
+export interface GatewayAuthenticatedRequest extends IncomingMessage {
+  gatewayAuth?: GatewayAuthContext;
+}
 
 @Injectable()
 export class GatewayAuthGuard implements CanActivate {
@@ -34,7 +45,7 @@ export class GatewayAuthGuard implements CanActivate {
   constructor(private readonly profileCache: ProfileCacheService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<IncomingMessage>();
+    const req = context.switchToHttp().getRequest<GatewayAuthenticatedRequest>();
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith(HttpHeaderValue.BEARER_PREFIX)
       ? authHeader.slice(HttpHeaderValue.BEARER_PREFIX.length).trim()
@@ -45,22 +56,32 @@ export class GatewayAuthGuard implements CanActivate {
     }
 
     if (token.startsWith(CRYPTO_CONSTANTS.APP_KEY_PREFIX)) {
-      await this.verifyStudioAppKey(token);
+      const verified = await this.verifyStudioAppKey(token);
+      req.gatewayAuth = {
+        callerType: GatewayCallerType.APP_KEY,
+        appSlug: verified.slug,
+      };
       return true;
     }
 
-    if (token.startsWith(PORTAL_KEY_PREFIX)) {
+    if (token.startsWith(CRYPTO_CONSTANTS.PORTAL_KEY_PREFIX)) {
       await this.verifyPortalM2mKey(token);
+      req.gatewayAuth = { callerType: GatewayCallerType.M2M };
       return true;
     }
 
-    await this.verifyPortalJwt(token);
+    const claims = await this.verifyPortalJwt(token);
+    req.gatewayAuth = {
+      callerType: GatewayCallerType.USER,
+      userId: claims.sub,
+      tenantId: claims.tenant_id,
+    };
     return true;
   }
 
-  private async verifyStudioAppKey(token: string): Promise<void> {
+  private async verifyStudioAppKey(token: string) {
     try {
-      await this.profileCache.verifyAppKey(token);
+      return await this.profileCache.verifyAppKey(token);
     } catch {
       throw new UnauthorizedException("Invalid or inactive consumer app key");
     }
@@ -73,10 +94,10 @@ export class GatewayAuthGuard implements CanActivate {
       return;
     }
 
-    const res = await fetch(`${this.config.portalApiUrl}/api/v1/api-keys/validate`, {
+    const res = await fetch(`${this.config.portalApiUrl}${PortalApiRoute.API_KEYS_VALIDATE}`, {
       method: HttpMethod.GET,
       headers: { [HttpHeader.AUTHORIZATION]: `${HttpHeaderValue.BEARER_PREFIX}${token}` },
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(SERVER_DEFAULTS.PORTAL_M2M_TIMEOUT_MS),
     });
 
     if (!res.ok) {
@@ -92,12 +113,12 @@ export class GatewayAuthGuard implements CanActivate {
       throw new UnauthorizedException("Invalid or revoked Portal M2M API key");
     }
 
-    this.m2mCache.set(hash, Date.now() + PORTAL_M2M_CACHE_TTL_MS);
+    this.m2mCache.set(hash, Date.now() + SERVER_DEFAULTS.PORTAL_M2M_CACHE_TTL_MS);
   }
 
-  private async verifyPortalJwt(token: string): Promise<void> {
+  private async verifyPortalJwt(token: string) {
     try {
-      await this.jwks.verifyToken(token);
+      return await this.jwks.verifyToken(token);
     } catch {
       throw new UnauthorizedException("Invalid or expired DevLab Portal session");
     }

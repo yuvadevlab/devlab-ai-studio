@@ -27,7 +27,7 @@ export function TierModelsSelector({
 }: TierModelsSelectorProps) {
   const modelOptions = models.map((m) => ({
     value: m.id,
-    label: `${m.displayName} (${m.modelId})`,
+    label: m.displayName || m.modelId,
   }));
 
   const fallbackOption = {

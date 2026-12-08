@@ -31,6 +31,13 @@ import { AppModule } from "./app.module";
 import { HttpExceptionFilter } from "./common/filters/http-exception.filter";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
 import { loadApiConfig, STUDIO_CONFIG } from "./config/api-config";
+import {
+  HttpHeader,
+  HttpHeaderValue,
+  HttpMethod,
+  PortalApiRoute,
+  SERVER_DEFAULTS,
+} from "@devlab-ai-studio/shared-types";
 
 async function bootstrap(): Promise<void> {
   const config = loadApiConfig();
@@ -56,7 +63,7 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: config.corsOrigins,
     credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    methods: Object.values(HttpMethod),
   });
 
   app.useGlobalFilters(new HttpExceptionFilter());
@@ -64,22 +71,21 @@ async function bootstrap(): Promise<void> {
 
   let lastStatus = AppStatus.ACTIVE;
   let lastCheckTime = 0;
-  const STATUS_CACHE_TTL_MS = 3000;
   const killSwitch = createAppKillSwitchMiddleware(async () => {
     const now = Date.now();
-    if (now - lastCheckTime < STATUS_CACHE_TTL_MS) return lastStatus;
+    if (now - lastCheckTime < SERVER_DEFAULTS.STATUS_CACHE_TTL_MS) return lastStatus;
     try {
       const portalBase = config.portalApiUrl.replace(/\/+$/, "");
-      const res = await fetch(
-        `${portalBase}/api/v1/platform/apps/${encodeURIComponent(config.appId)}/status`,
-        { signal: AbortSignal.timeout(1500), headers: { Accept: "application/json" } },
-      );
+      const res = await fetch(`${portalBase}${PortalApiRoute.appStatus(config.appId)}`, {
+        signal: AbortSignal.timeout(SERVER_DEFAULTS.PORTAL_STATUS_TIMEOUT_MS),
+        headers: { [HttpHeader.ACCEPT]: HttpHeaderValue.APPLICATION_JSON },
+      });
       if (res.ok) {
         const data = (await res.json()) as { status?: string; isActive?: boolean };
         lastStatus =
-          data.status === "INACTIVE" || data.isActive === false
+          data.status === AppStatus.INACTIVE || data.isActive === false
             ? AppStatus.INACTIVE
-            : data.status === "MAINTENANCE"
+            : data.status === AppStatus.MAINTENANCE
               ? AppStatus.MAINTENANCE
               : AppStatus.ACTIVE;
         lastCheckTime = now;
@@ -92,7 +98,10 @@ async function bootstrap(): Promise<void> {
 
   app.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const rawUrl = req.url || "/";
-    if (rawUrl.includes("/health") || rawUrl.includes("/api/docs")) {
+    if (
+      rawUrl.includes(`/${STUDIO_CONFIG.HEALTH_ROUTE}`) ||
+      rawUrl.includes(`/${STUDIO_CONFIG.DOCS_ROUTE}`)
+    ) {
       return next();
     }
     const allowed = await killSwitch(req, res);

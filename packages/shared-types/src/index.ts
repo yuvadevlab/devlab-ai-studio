@@ -5,6 +5,7 @@
  */
 
 export * from "./enums";
+export * from "./errors.constants";
 export * from "./http.constants";
 export * from "./limits.constants";
 export * from "./response-style.enums";

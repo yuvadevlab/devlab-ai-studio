@@ -13,6 +13,8 @@ import {
   type ProviderType,
 } from "@yuva-devlab/ai-client";
 import type { ResolvedModelTarget } from "@devlab-ai-studio/validation";
+import { CATALOG_BOUNDS, ProviderSlug } from "@devlab-ai-studio/shared-types";
+import { GATEWAY_LIMITS } from "../../config/gateway.constants";
 
 export interface StreamExecutionParams {
   target: ResolvedModelTarget;
@@ -34,12 +36,12 @@ export interface StreamExecutionResult {
 }
 
 const KNOWN_PROVIDER_TYPES: ReadonlySet<string> = new Set<ProviderType>([
-  "ollama",
-  "groq",
-  "google",
-  "openai",
-  "anthropic",
-  "cline",
+  ProviderSlug.OLLAMA,
+  ProviderSlug.GROQ,
+  ProviderSlug.GOOGLE,
+  ProviderSlug.OPENAI,
+  ProviderSlug.ANTHROPIC,
+  ProviderSlug.CLINE,
 ]);
 
 function resolveProviderType(slug: string): ProviderType {
@@ -47,7 +49,7 @@ function resolveProviderType(slug: string): ProviderType {
   if (KNOWN_PROVIDER_TYPES.has(normalized)) {
     return normalized as ProviderType;
   }
-  return "openai";
+  return ProviderSlug.OPENAI;
 }
 
 /**
@@ -60,7 +62,7 @@ export async function executeModelStream(
     params;
 
   const providerType = resolveProviderType(target.provider);
-  if (providerType !== "ollama" && !target.apiKey) {
+  if (providerType !== ProviderSlug.OLLAMA && !target.apiKey) {
     throw new Error(`Provider "${target.provider}" has no API key configured`);
   }
 
@@ -91,7 +93,7 @@ export async function executeModelStream(
     temperature,
     maxTokens,
     responseFormat: "text",
-    timeoutMs: 30_000,
+    timeoutMs: GATEWAY_LIMITS.LLM_STREAM_TIMEOUT_MS,
   })) {
     if (signal.aborted) break;
     if (chunk.reasoningDelta && onReasoning) {
@@ -109,7 +111,8 @@ export async function executeModelStream(
 
   const latencyMs = Date.now() - startedAt;
   const costUsd =
-    (tokensIn * target.inputCostPer1M + tokensOut * target.outputCostPer1M) / 1_000_000;
+    (tokensIn * target.inputCostPer1M + tokensOut * target.outputCostPer1M) /
+    CATALOG_BOUNDS.TOKENS_PER_MILLION;
 
   return { tokensIn, tokensOut, ttftMs, latencyMs, costUsd };
 }

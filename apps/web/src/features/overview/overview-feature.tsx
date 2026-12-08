@@ -27,7 +27,7 @@ import {
   Workflow,
   type StudioModelBarItem,
 } from "@devlab-ai-studio/ui";
-import { StudioQueryKey, StudioWebRoute } from "@/constants/routes.constants";
+import { StudioQueryKey, StudioWebDefaults, StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
 import {
@@ -35,20 +35,8 @@ import {
   fetchApps,
   fetchProviders,
   fetchRecentRuns,
-  type StudioAgentRun,
 } from "@/lib/studio-api";
-
-function resolveRunTone(status: string): StudioStatusTone {
-  const upper = status.toUpperCase();
-  if (upper === "SUCCESS" || upper === "RECOVERED") return StudioStatusTone.SUCCESS;
-  if (upper === "RUNNING" || upper === "STREAMING") return StudioStatusTone.STREAMING;
-  return StudioStatusTone.ERROR;
-}
-
-function resolveRunModel(run: StudioAgentRun): string {
-  const lastAttempt = run.attempts?.[run.attempts.length - 1];
-  return lastAttempt?.model?.modelId ?? run.finalModelId ?? "—";
-}
+import { resolveRunModel, resolveRunTone } from "./overview.helpers";
 
 /** Gateway overview feature: 4 KPI cards, recent runs table, and top models by cost. */
 export function OverviewFeature() {
@@ -65,12 +53,14 @@ export function OverviewFeature() {
     queryKey: [StudioQueryKey.ANALYTICS_SUMMARY, targetSlug],
     queryFn: () => fetchAnalyticsSummary(targetSlug),
     enabled: Boolean(targetSlug),
+    refetchInterval: StudioWebDefaults.TELEMETRY_REFETCH_MS,
   });
 
   const { data: runs = [], isLoading: runsLoading } = useQuery({
     queryKey: [StudioQueryKey.RECENT_RUNS, targetSlug],
     queryFn: () => fetchRecentRuns(targetSlug),
     enabled: Boolean(targetSlug),
+    refetchInterval: StudioWebDefaults.TELEMETRY_REFETCH_MS,
   });
 
   const topModels = useMemo<StudioModelBarItem[]>(() => {

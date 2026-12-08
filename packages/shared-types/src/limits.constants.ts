@@ -46,6 +46,11 @@ export const CATALOG_BOUNDS = {
   DEFAULT_MONTHLY_BUDGET_USD: 25,
   DEFAULT_RECENT_RUNS_LIMIT: 50,
   RECENT_VERSIONS_TAKE: 5,
+  PROFILE_VERSIONS_TAKE: 50,
+  LATEST_VERSION_TAKE: 1,
+  TOKENS_PER_MILLION: 1_000_000,
+  STARTER_PROMPT_MAX_LENGTH: 1000,
+  STARTER_PROMPT_ICON_MAX_LENGTH: 60,
 } as const;
 
 /** Canonical server, cache, and stream defaults. */
@@ -53,9 +58,18 @@ export const SERVER_DEFAULTS = {
   API_PORT: 4002,
   GATEWAY_PORT: 8002,
   PROFILE_CACHE_TTL_MS: 30_000,
+  STATUS_CACHE_TTL_MS: 3_000,
+  PORTAL_STATUS_TIMEOUT_MS: 1_500,
+  PORTAL_M2M_CACHE_TTL_MS: 60_000,
+  PORTAL_M2M_TIMEOUT_MS: 5_000,
+  PORTAL_SYNC_TIMEOUT_MS: 4_000,
+  LOG_ERROR_PREVIEW_CHARS: 200,
+  LOG_VALIDATION_ERROR_CHARS: 300,
   TELEMETRY_STREAM_KEY: "devlab:ai:telemetry",
   DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/devlab_ai_studio",
   STUDIO_API_URL: "http://localhost:4002",
+  PORTAL_API_URL: "http://localhost:4000",
+  PORTAL_WEB_URL: "http://localhost:3000",
   API_CORS_ORIGINS: "http://localhost:3002",
   GATEWAY_CORS_ORIGINS: "http://localhost:3001,http://localhost:3002",
 } as const;
@@ -65,6 +79,7 @@ export const CRYPTO_CONSTANTS = {
   AES_ALGORITHM: "aes-256-gcm",
   IV_BYTES: 12,
   APP_KEY_PREFIX: "dlai_app_",
+  PORTAL_KEY_PREFIX: "dlk_",
   APP_KEY_RANDOM_BYTES: 24,
   KEY_MASK_MIN_LENGTH: 8,
   KEY_MASK_PREFIX_LENGTH: 3,

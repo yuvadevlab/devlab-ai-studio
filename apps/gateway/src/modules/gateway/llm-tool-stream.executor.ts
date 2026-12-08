@@ -7,17 +7,15 @@
 
 import type { ResolvedModelTarget } from "@devlab-ai-studio/validation";
 import { HttpHeader, HttpHeaderValue, HttpMethod } from "@devlab-ai-studio/shared-types";
+import {
+  GATEWAY_LIMITS,
+  OpenAiProtocol,
+  PROVIDER_HOST_PATTERNS,
+} from "../../config/gateway.constants";
 import { executeModelStream } from "./llm-stream.executor";
 import type { McpToolDefinition } from "./mcp-client.service";
-import {
-  accumulateToolCallDeltas,
-  buildOpenAiTools,
-  parseJsonObject,
-  toApiToolName,
-  type DeltaToolCallChunk,
-  type RawToolCallAccumulator,
-  type StreamedToolCall,
-} from "./llm-tool-stream.helpers";
+import { buildOpenAiTools, toApiToolName, type StreamedToolCall } from "./llm-tool-stream.helpers";
+import { readToolAwareSseStream } from "./llm-tool-stream.reader";
 
 export type { StreamedToolCall };
 
@@ -52,7 +50,7 @@ export interface ToolAwareStreamResult {
 }
 
 function isAnthropicNativeEndpoint(baseUrl: string): boolean {
-  return baseUrl.includes("api.anthropic.com");
+  return baseUrl.includes(PROVIDER_HOST_PATTERNS.ANTHROPIC_HOST);
 }
 
 export async function executeToolAwareModelStream(
@@ -62,6 +60,7 @@ export async function executeToolAwareModelStream(
     tools: McpToolDefinition[];
     temperature: number;
     maxTokens: number;
+    promptCacheKey?: string;
   },
   callbacks: ToolAwareStreamCallbacks,
 ): Promise<ToolAwareStreamResult> {
@@ -104,8 +103,7 @@ export async function executeToolAwareModelStream(
   }
 
   const startedAt = Date.now();
-  let ttftMs: number | undefined;
-  const endpoint = `${target.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  const endpoint = `${target.baseUrl.replace(/\/+$/, "")}${OpenAiProtocol.CHAT_COMPLETIONS_PATH}`;
   const headers: Record<string, string> = {
     [HttpHeader.CONTENT_TYPE]: HttpHeaderValue.APPLICATION_JSON,
   };
@@ -126,138 +124,34 @@ export async function executeToolAwareModelStream(
     };
   });
 
+  const combinedSignal = AbortSignal.any([
+    callbacks.signal,
+    AbortSignal.timeout(GATEWAY_LIMITS.LLM_STREAM_TIMEOUT_MS),
+  ]);
+
   const response = await fetch(endpoint, {
     method: HttpMethod.POST,
     headers,
-    signal: callbacks.signal,
+    signal: combinedSignal,
     body: JSON.stringify({
       model: target.modelId,
       messages: serializedMessages,
       tools: openAiTools,
-      tool_choice: "auto",
+      tool_choice: OpenAiProtocol.TOOL_CHOICE_AUTO,
       temperature: params.temperature,
       max_tokens: params.maxTokens,
       stream: true,
       stream_options: { include_usage: true },
+      ...(params.promptCacheKey ? { prompt_cache_key: params.promptCacheKey } : {}),
     }),
   });
 
   if (!response.ok || !response.body) {
     const errBody = await response.text().catch(() => "");
-    throw new Error(`Model stream HTTP ${response.status}: ${errBody.slice(0, 300)}`);
+    throw new Error(
+      `Model stream HTTP ${response.status}: ${errBody.slice(0, GATEWAY_LIMITS.STREAM_ERROR_BODY_MAX_CHARS)}`,
+    );
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let text = "";
-  let reasoning = "";
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let cachedTokens = 0;
-  let reasoningTokens = 0;
-  let totalTokens = 0;
-  const toolAcc = new Map<string, RawToolCallAccumulator>();
-  const idToAccKey = new Map<string, string>();
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const dataStr = trimmed.slice(5).trim();
-      if (!dataStr || dataStr === "[DONE]") continue;
-
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(dataStr) as Record<string, unknown>;
-      } catch {
-        continue;
-      }
-
-      if (parsed.error && typeof parsed.error === "object") {
-        const errObj = parsed.error as { message?: string; code?: string };
-        throw new Error(
-          `Model stream error${errObj.code ? ` (${errObj.code})` : ""}: ${errObj.message ?? JSON.stringify(parsed.error).slice(0, 200)}`,
-        );
-      }
-
-      const usage = parsed.usage as
-        | {
-            prompt_tokens?: number;
-            completion_tokens?: number;
-            total_tokens?: number;
-            prompt_tokens_details?: { cached_tokens?: number };
-            completion_tokens_details?: { reasoning_tokens?: number };
-          }
-        | undefined;
-      if (usage) {
-        inputTokens = usage.prompt_tokens ?? inputTokens;
-        outputTokens = usage.completion_tokens ?? outputTokens;
-        totalTokens = usage.total_tokens ?? inputTokens + outputTokens;
-        cachedTokens = usage.prompt_tokens_details?.cached_tokens ?? cachedTokens;
-        reasoningTokens = usage.completion_tokens_details?.reasoning_tokens ?? reasoningTokens;
-      }
-
-      const choices = parsed.choices as
-        | Array<{
-            delta?: {
-              content?: string;
-              reasoning_content?: string;
-              tool_calls?: Array<{
-                index?: number;
-                id?: string;
-                function?: { name?: string; arguments?: string };
-                extra_content?: Record<string, unknown>;
-              }>;
-            };
-          }>
-        | undefined;
-
-      const delta = choices?.[0]?.delta;
-      if (!delta) continue;
-
-      if (delta.reasoning_content) {
-        if (ttftMs === undefined) ttftMs = Date.now() - startedAt;
-        reasoning += delta.reasoning_content;
-        callbacks.onReasoning(delta.reasoning_content);
-      }
-
-      if (delta.content) {
-        if (ttftMs === undefined) ttftMs = Date.now() - startedAt;
-        text += delta.content;
-        callbacks.onDelta(delta.content);
-      }
-
-      if (Array.isArray(delta.tool_calls)) {
-        accumulateToolCallDeltas(delta.tool_calls as DeltaToolCallChunk[], toolAcc, idToAccKey);
-      }
-    }
-  }
-
-  const toolCalls: StreamedToolCall[] = Array.from(toolAcc.values())
-    .filter((t) => Boolean(t.name))
-    .map((t) => ({
-      id: t.id,
-      name: apiToMcpName.get(t.name) ?? t.name,
-      arguments: parseJsonObject(t.argumentsText),
-      ...(t.extraContent ? { extraContent: t.extraContent } : {}),
-    }));
-
-  return {
-    text,
-    reasoning,
-    toolCalls,
-    inputTokens,
-    outputTokens,
-    cachedTokens,
-    reasoningTokens,
-    totalTokens: totalTokens || inputTokens + outputTokens,
-    ttftMs,
-  };
+  return readToolAwareSseStream(response.body, apiToMcpName, startedAt, callbacks);
 }

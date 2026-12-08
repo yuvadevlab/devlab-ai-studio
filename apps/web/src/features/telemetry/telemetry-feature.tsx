@@ -20,15 +20,26 @@ import {
   toast,
   type StudioHistogramBucket,
 } from "@devlab-ai-studio/ui";
+import { StudioRunStatus } from "@devlab-ai-studio/shared-types";
 import { StudioQueryKey, StudioWebDefaults } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { useActiveApp } from "@/lib/active-app";
 import { fetchApps, fetchRecentRuns, type StudioAgentRun } from "@/lib/studio-api";
 
+const TELEMETRY_FILTER_ALL = "all";
+const HISTOGRAM_STEP_MS = 1_250;
+const HISTOGRAM_BUCKET_COUNT = 12;
+const P50_QUANTILE = 0.5;
+const P95_QUANTILE = 0.95;
+
 function resolveStatusTone(status: string): StudioStatusTone {
   const upper = status.toUpperCase();
-  if (upper === "SUCCESS" || upper === "RECOVERED") return StudioStatusTone.SUCCESS;
-  if (upper === "RUNNING" || upper === "STREAMING") return StudioStatusTone.STREAMING;
+  if (upper === StudioRunStatus.SUCCESS || upper === StudioRunStatus.RECOVERED) {
+    return StudioStatusTone.SUCCESS;
+  }
+  if (upper === StudioRunStatus.RUNNING) {
+    return StudioStatusTone.STREAMING;
+  }
   return StudioStatusTone.ERROR;
 }
 
@@ -41,25 +52,25 @@ function buildHistogram(runs: StudioAgentRun[]): {
   p50: number;
   p95: number;
 } {
-  const stepMs = 200;
-  const bucketCount = 12;
-  const counts = new Array<number>(bucketCount).fill(0);
+  const counts = new Array<number>(HISTOGRAM_BUCKET_COUNT).fill(0);
   const latencies = runs.map(getRunLatency).sort((a, b) => a - b);
 
   for (const ms of latencies) {
-    const idx = Math.min(bucketCount - 1, Math.floor(ms / stepMs));
+    const idx = Math.min(HISTOGRAM_BUCKET_COUNT - 1, Math.floor(ms / HISTOGRAM_STEP_MS));
     counts[idx] = (counts[idx] ?? 0) + 1;
   }
 
   const maxCount = Math.max(1, ...counts);
   const buckets = counts.map((count, index) => ({
-    label: String(index * stepMs),
+    label: String(index * HISTOGRAM_STEP_MS),
     count,
     heightPercent: (count / maxCount) * 100,
   }));
 
-  const p50 = latencies.length > 0 ? (latencies[Math.floor(latencies.length * 0.5)] ?? 0) : 0;
-  const p95 = latencies.length > 0 ? (latencies[Math.floor(latencies.length * 0.95)] ?? 0) : 0;
+  const p50 =
+    latencies.length > 0 ? (latencies[Math.floor(latencies.length * P50_QUANTILE)] ?? 0) : 0;
+  const p95 =
+    latencies.length > 0 ? (latencies[Math.floor(latencies.length * P95_QUANTILE)] ?? 0) : 0;
 
   return { buckets, p50, p95 };
 }
@@ -67,7 +78,7 @@ function buildHistogram(runs: StudioAgentRun[]): {
 /** Live run telemetry stream and latency distribution histogram feature. */
 export function TelemetryFeature() {
   const { activeAppSlug } = useActiveApp();
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(TELEMETRY_FILTER_ALL);
   const [autoScroll, setAutoScroll] = useState(true);
   const [clearedAt, setClearedAt] = useState<number>(0);
 
@@ -84,7 +95,7 @@ export function TelemetryFeature() {
   const visibleRuns = useMemo(() => {
     return runs.filter((run) => {
       if (clearedAt && new Date(run.createdAt).getTime() <= clearedAt) return false;
-      if (statusFilter === "all") return true;
+      if (statusFilter === TELEMETRY_FILTER_ALL) return true;
       return run.status.toUpperCase() === statusFilter.toUpperCase();
     });
   }, [runs, statusFilter, clearedAt]);

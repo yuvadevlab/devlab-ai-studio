@@ -14,6 +14,7 @@ export interface StreamedToolCall {
 
 export interface RawToolCallAccumulator {
   id: string;
+  isPlaceholderId?: boolean;
   name: string;
   argumentsText: string;
   extraContent?: Record<string, unknown>;
@@ -34,11 +35,15 @@ export function toApiToolName(name: string): string {
 }
 
 /**
- * Builds OpenAI-compatible tool definitions and a reverse lookup back to canonical MCP tool names.
+ * Builds deterministically sorted OpenAI-compatible tool definitions for KV prefix caching
+ * and a reverse lookup map back to canonical MCP tool names.
  */
 export function buildOpenAiTools(tools: McpToolDefinition[]) {
   const apiToMcpName = new Map<string, string>();
-  const openAiTools = tools.map((tool) => {
+  const sorted = [...tools].sort((a, b) =>
+    toApiToolName(a.name).localeCompare(toApiToolName(b.name)),
+  );
+  const openAiTools = sorted.map((tool) => {
     const apiName = toApiToolName(tool.name);
     apiToMcpName.set(apiName, tool.name);
     return {
@@ -50,7 +55,8 @@ export function buildOpenAiTools(tools: McpToolDefinition[]) {
 }
 
 /**
- * Accumulates streamed `delta.tool_calls` chunks while preventing index collisions across parallel calls.
+ * Accumulates streamed `delta.tool_calls` chunks while preventing index collisions
+ * across parallel calls and avoiding spurious splits when chunk 0 omits `tc.id`.
  */
 export function accumulateToolCallDeltas(
   deltas: DeltaToolCallChunk[],
@@ -62,15 +68,22 @@ export function accumulateToolCallDeltas(
     let accKey = tc.id ? idToAccKey.get(tc.id) : undefined;
     if (!accKey) {
       const atBase = toolAcc.get(baseKey);
-      accKey = tc.id && atBase && atBase.id !== tc.id ? `${baseKey}:${tc.id}` : baseKey;
+      const isDifferentRealId = Boolean(
+        tc.id && atBase && !atBase.isPlaceholderId && atBase.id !== tc.id,
+      );
+      accKey = isDifferentRealId ? `${baseKey}:${tc.id}` : baseKey;
       if (tc.id) idToAccKey.set(tc.id, accKey);
     }
     const existing = toolAcc.get(accKey) ?? {
       id: tc.id ?? `call_${accKey}_${Date.now()}`,
+      isPlaceholderId: !tc.id,
       name: "",
       argumentsText: "",
     };
-    if (tc.id) existing.id = tc.id;
+    if (tc.id) {
+      existing.id = tc.id;
+      existing.isPlaceholderId = false;
+    }
     if (tc.function?.name) existing.name += tc.function.name;
     if (tc.function?.arguments) existing.argumentsText += tc.function.arguments;
     if (tc.extra_content) existing.extraContent = tc.extra_content;
