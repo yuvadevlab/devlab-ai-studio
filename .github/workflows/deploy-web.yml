@@ -1,0 +1,33 @@
+name: ▲ Deploy Studio Web to Vercel
+run-name: "▲ Deploy Studio Web [Staging → Prod] — ${{ github.sha }}"
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: yuvadevlab/.github/.github/workflows/reusable-deploy-vercel.yml@main
+    with:
+      app-dir: "apps/web"
+      vercel-org-id: "team_fW0qyZrycvNcoUp9wonfwATQ"
+      vercel-project-id: "prj_RC2leNB3rW5DC0OOI0S77mjgt2aJ"
+      staging-alias: "ai-studio-staging-yuvadevlab.vercel.app"
+      node-version: "24"
+    secrets: inherit
