@@ -91,6 +91,7 @@ export {
   LoaderCircle,
   LogOut,
   MessageSquare,
+  Menu,
   Moon,
   Pause,
   Pencil,

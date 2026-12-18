@@ -57,71 +57,80 @@ export function AppsTable({
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{STUDIO_WEB_COPY.APPS.COL_NAME}</TableHead>
-          <TableHead>{STUDIO_WEB_COPY.APPS.COL_SLUG}</TableHead>
-          <TableHead>{STUDIO_WEB_COPY.APPS.COL_ENDPOINT}</TableHead>
-          <TableHead>{STUDIO_WEB_COPY.APPS.COL_BUDGET}</TableHead>
-          <TableHead>{STUDIO_WEB_COPY.APPS.COL_STATUS}</TableHead>
-          <TableHead>{STUDIO_WEB_COPY.APPS.COL_CREATED}</TableHead>
-          <Show when={!readOnly}>
-            <TableHead>{STUDIO_WEB_COPY.APPS.COL_ACTIONS}</TableHead>
-          </Show>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {apps.map((app) => (
-          <TableRow key={app.id}>
-            <TableCell>{app.name}</TableCell>
-            <TableCell className="studio-mono">{app.slug}</TableCell>
-            <TableCell className="studio-mono">{app.mcpEndpointUrl || "—"}</TableCell>
-            <TableCell className="studio-mono">
-              ${Number(app.monthlyBudgetUsd).toLocaleString()}
-            </TableCell>
-            <TableCell>
-              <StudioStatusPill
-                tone={app.isActive ? StudioStatusTone.SUCCESS : StudioStatusTone.ERROR}
-                label={
-                  app.isActive ? STUDIO_WEB_COPY.COMMON.ACTIVE : STUDIO_WEB_COPY.COMMON.INACTIVE
-                }
-              />
-            </TableCell>
-            <TableCell className="studio-mono">
-              {new Date(app.createdAt).toLocaleDateString()}
-            </TableCell>
+    <div className="studio-table-wrap">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{STUDIO_WEB_COPY.APPS.COL_NAME}</TableHead>
+            <TableHead>{STUDIO_WEB_COPY.APPS.COL_SLUG}</TableHead>
+            <TableHead>{STUDIO_WEB_COPY.APPS.COL_ENDPOINT}</TableHead>
+            <TableHead>{STUDIO_WEB_COPY.APPS.COL_BUDGET}</TableHead>
+            <TableHead>{STUDIO_WEB_COPY.APPS.COL_STATUS}</TableHead>
+            <TableHead>{STUDIO_WEB_COPY.APPS.COL_CREATED}</TableHead>
             <Show when={!readOnly}>
-              <TableCell>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${STUDIO_WEB_COPY.COMMON.EDIT} ${app.name}`}
-                  onClick={() => onEdit(app)}
-                >
-                  <Pencil size={14} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${STUDIO_WEB_COPY.APPS.ROTATE_KEY_ACTION} ${app.name}`}
-                  onClick={() => onRotateKey(app.slug)}
-                >
-                  <Copy size={14} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${STUDIO_WEB_COPY.COMMON.DELETE} ${app.name}`}
-                  onClick={() => onDelete(app.slug)}
-                >
-                  <Trash2 size={14} />
-                </Button>
-              </TableCell>
+              <TableHead>{STUDIO_WEB_COPY.APPS.COL_ACTIONS}</TableHead>
             </Show>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {apps.map((app) => (
+            <TableRow key={app.id}>
+              <TableCell data-label={STUDIO_WEB_COPY.APPS.COL_NAME}>{app.name}</TableCell>
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.APPS.COL_SLUG}>
+                {app.slug}
+              </TableCell>
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.APPS.COL_ENDPOINT}>
+                {app.mcpEndpointUrl || "—"}
+              </TableCell>
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.APPS.COL_BUDGET}>
+                ${Number(app.monthlyBudgetUsd).toLocaleString()}
+              </TableCell>
+              <TableCell data-label={STUDIO_WEB_COPY.APPS.COL_STATUS}>
+                <StudioStatusPill
+                  tone={app.isActive ? StudioStatusTone.SUCCESS : StudioStatusTone.ERROR}
+                  label={
+                    app.isActive ? STUDIO_WEB_COPY.COMMON.ACTIVE : STUDIO_WEB_COPY.COMMON.INACTIVE
+                  }
+                />
+              </TableCell>
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.APPS.COL_CREATED}>
+                {new Date(app.createdAt).toLocaleDateString()}
+              </TableCell>
+              <Show when={!readOnly}>
+                <TableCell
+                  className="studio-table-actions-cell"
+                  data-label={STUDIO_WEB_COPY.APPS.COL_ACTIONS}
+                >
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${STUDIO_WEB_COPY.COMMON.EDIT} ${app.name}`}
+                    onClick={() => onEdit(app)}
+                  >
+                    <Pencil size={14} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${STUDIO_WEB_COPY.APPS.ROTATE_KEY_ACTION} ${app.name}`}
+                    onClick={() => onRotateKey(app.slug)}
+                  >
+                    <Copy size={14} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${STUDIO_WEB_COPY.COMMON.DELETE} ${app.name}`}
+                    onClick={() => onDelete(app.slug)}
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </TableCell>
+              </Show>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
