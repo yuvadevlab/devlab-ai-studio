@@ -94,6 +94,11 @@ jobs:
             --set-env-vars "^;;^NODE_ENV=development;;DATABASE_URL=${{ secrets.DATABASE_URL }};;DEVLAB_PORTAL_API_URL=${{ vars.DEVLAB_PORTAL_API_URL }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;MASTER_KEY_HEX=${{ secrets.STUDIO_ENCRYPTION_KEY }};;CORS_ALLOWED_ORIGINS=${{ vars.CORS_ALLOWED_ORIGINS }}" \
             --quiet
 
+      - name: Smoke Check Staging Health
+        run: |
+          STAGING_URL=$(gcloud run services describe "devlab-ai-studio-api-staging" --region us-east1 --format 'value(status.url)')
+          curl -fsS --retry 3 --retry-delay 5 "${STAGING_URL}/api/v1/health"
+
   promote-prod:
     name: 🚀 Promote Same Image to Prod (us-east1)
     needs: [build-and-deploy-staging]
