@@ -100,7 +100,9 @@ export function StudioShell({ children }: { children: ReactNode }) {
     logout();
     purgePortalSession();
     const returnUrl =
-      typeof window !== "undefined" ? window.location.href : StudioWebRoute.OVERVIEW;
+      typeof window !== "undefined"
+        ? `${window.location.origin}${StudioWebRoute.OVERVIEW}`
+        : StudioWebRoute.OVERVIEW;
     window.location.href = buildPortalLoginUrl({
       redirectUrl: returnUrl,
       prompt: AuthPrompt.LOGIN,
