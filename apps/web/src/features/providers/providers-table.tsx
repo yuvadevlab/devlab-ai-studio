@@ -53,7 +53,7 @@ export function ProvidersTable({
             const count = provider._count?.models ?? modelCounts.get(provider.id) ?? 0;
             return (
               <TableRow key={provider.id}>
-                <TableCell>
+                <TableCell data-label={STUDIO_WEB_COPY.PROVIDERS.COL_PROVIDER}>
                   <Link
                     href={`${StudioWebRoute.MODELS}/${encodeURIComponent(provider.slug)}`}
                     className="studio-provider-link"
@@ -61,13 +61,31 @@ export function ProvidersTable({
                     {provider.name}
                   </Link>
                 </TableCell>
-                <TableCell className="studio-mono studio-muted-label">{provider.slug}</TableCell>
-                <TableCell className="studio-mono">{provider.baseUrl}</TableCell>
-                <TableCell className="studio-mono">{count}</TableCell>
-                <TableCell className="studio-mono">
+                <TableCell
+                  className="studio-mono studio-muted-label"
+                  data-label={STUDIO_WEB_COPY.PROVIDERS.COL_SLUG}
+                >
+                  {provider.slug}
+                </TableCell>
+                <TableCell
+                  className="studio-mono"
+                  data-label={STUDIO_WEB_COPY.PROVIDERS.COL_BASE_URL}
+                >
+                  {provider.baseUrl}
+                </TableCell>
+                <TableCell
+                  className="studio-mono"
+                  data-label={STUDIO_WEB_COPY.PROVIDERS.COL_MODELS}
+                >
+                  {count}
+                </TableCell>
+                <TableCell
+                  className="studio-mono"
+                  data-label={STUDIO_WEB_COPY.PROVIDERS.COL_API_KEY}
+                >
                   {provider.keyMask ?? STUDIO_WEB_COPY.PROVIDERS.KEY_UNSET}
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={STUDIO_WEB_COPY.PROVIDERS.COL_STATUS}>
                   <StudioStatusPill
                     tone={provider.isActive ? StudioStatusTone.SUCCESS : StudioStatusTone.ERROR}
                     label={
@@ -77,7 +95,10 @@ export function ProvidersTable({
                     }
                   />
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  className="studio-table-actions-cell"
+                  data-label={STUDIO_WEB_COPY.PROVIDERS.COL_ACTIONS}
+                >
                   <div className="studio-table-actions">
                     <Button
                       variant="ghost"

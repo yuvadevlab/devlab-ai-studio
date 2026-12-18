@@ -50,19 +50,31 @@ export function ModelsTable({
         <TableBody>
           {models.map((model) => (
             <TableRow key={model.id}>
-              <TableCell>
+              <TableCell data-label={STUDIO_WEB_COPY.MODELS.COL_MODEL}>
                 <strong>{model.displayName}</strong>
               </TableCell>
-              <TableCell className="studio-mono studio-muted-label">{model.modelId}</TableCell>
-              <TableCell>{model.provider?.name ?? model.providerId}</TableCell>
-              <TableCell className="studio-mono">{model.contextWindow.toLocaleString()}</TableCell>
-              <TableCell className="studio-mono">
+              <TableCell
+                className="studio-mono studio-muted-label"
+                data-label={STUDIO_WEB_COPY.MODELS.COL_MODEL_ID}
+              >
+                {model.modelId}
+              </TableCell>
+              <TableCell data-label={STUDIO_WEB_COPY.MODELS.COL_PROVIDER}>
+                {model.provider?.name ?? model.providerId}
+              </TableCell>
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.MODELS.COL_CONTEXT}>
+                {model.contextWindow.toLocaleString()}
+              </TableCell>
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.MODELS.COL_INPUT_COST}>
                 ${Number(model.inputCostPer1M ?? 0).toFixed(4)}
               </TableCell>
-              <TableCell className="studio-mono">
+              <TableCell
+                className="studio-mono"
+                data-label={STUDIO_WEB_COPY.MODELS.COL_OUTPUT_COST}
+              >
                 ${Number(model.outputCostPer1M ?? 0).toFixed(4)}
               </TableCell>
-              <TableCell>
+              <TableCell data-label={STUDIO_WEB_COPY.MODELS.COL_STATUS}>
                 <StudioStatusPill
                   tone={
                     model.isDeprecated
@@ -81,7 +93,10 @@ export function ModelsTable({
                 />
               </TableCell>
               {canManage ? (
-                <TableCell>
+                <TableCell
+                  className="studio-table-actions-cell"
+                  data-label={STUDIO_WEB_COPY.MODELS.COL_ACTIONS}
+                >
                   <div className="studio-table-actions">
                     <Button
                       variant="ghost"

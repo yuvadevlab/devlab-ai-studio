@@ -2,24 +2,19 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AccessDeniedScreen, useDevLabAuth } from "@yuva-devlab/auth-client";
 import {
-  Activity,
-  AppWindow,
-  Boxes,
   Button,
-  Cpu,
   Hexagon,
-  LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
   Plus,
-  Sliders,
   StudioSelectField,
   Sun,
-  Terminal,
+  X,
   useTheme,
 } from "@devlab-ai-studio/ui";
 import { AuthPrompt } from "@/constants/auth.constants";
@@ -33,31 +28,12 @@ import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { hasAppAccess, useStudioAccess } from "@/lib/auth-roles";
 import { useActiveApp } from "@/lib/active-app";
 import { fetchAnalyticsSummary, fetchApps, purgePortalSession } from "@/lib/studio-api";
+import { NAV_ITEMS, PAGE_TITLES } from "./studio-shell.navigation";
 
-const NAV_ITEMS = [
-  { href: StudioWebRoute.OVERVIEW, label: STUDIO_WEB_COPY.NAV.OVERVIEW, icon: LayoutDashboard },
-  { href: StudioWebRoute.PROVIDERS, label: STUDIO_WEB_COPY.NAV.PROVIDERS, icon: Cpu },
-  { href: StudioWebRoute.MODELS, label: STUDIO_WEB_COPY.NAV.MODELS, icon: Boxes },
-  { href: StudioWebRoute.APPS, label: STUDIO_WEB_COPY.NAV.APPS, icon: AppWindow },
-  { href: StudioWebRoute.PROFILES, label: STUDIO_WEB_COPY.NAV.PROFILES, icon: Sliders },
-  { href: StudioWebRoute.TELEMETRY, label: STUDIO_WEB_COPY.NAV.TELEMETRY, icon: Activity },
-  { href: StudioWebRoute.PLAYGROUND, label: STUDIO_WEB_COPY.NAV.PLAYGROUND, icon: Terminal },
-] as const;
-
-const PAGE_TITLES: Record<string, string> = {
-  [StudioWebRoute.OVERVIEW]: STUDIO_WEB_COPY.NAV.OVERVIEW,
-  [StudioWebRoute.PROVIDERS]: STUDIO_WEB_COPY.NAV.PROVIDERS,
-  [StudioWebRoute.MODELS]: STUDIO_WEB_COPY.NAV.MODELS,
-  [StudioWebRoute.APPS]: STUDIO_WEB_COPY.NAV.APPS,
-  [StudioWebRoute.PROFILES]: STUDIO_WEB_COPY.NAV.PROFILES,
-  [StudioWebRoute.TELEMETRY]: STUDIO_WEB_COPY.NAV.TELEMETRY,
-  [StudioWebRoute.PLAYGROUND]: STUDIO_WEB_COPY.NAV.PLAYGROUND,
-};
-
-/** Persistent Studio shell with sidebar navigation, app switcher, topbar, and footer. */
 export function StudioShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
   const { user, isLoading: isAuthLoading, logout } = useDevLabAuth();
   const hasStudioAccess =
@@ -122,11 +98,23 @@ export function StudioShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="studio-layout">
-      <aside className="studio-sidebar">
+      {mobileNavOpen ? (
+        <button
+          type="button"
+          className="studio-mobile-backdrop"
+          aria-label="Close navigation menu"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
+      <aside
+        id="studio-sidebar"
+        className={`studio-sidebar${mobileNavOpen ? " is-mobile-open" : ""}`}
+      >
         <Link
           href={StudioWebRoute.OVERVIEW}
           className="studio-brand"
           aria-label={STUDIO_WEB_COPY.NAV.OVERVIEW}
+          onClick={() => setMobileNavOpen(false)}
         >
           <span className="studio-brand-mark">
             <Hexagon size={20} strokeWidth={2.2} />
@@ -160,6 +148,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
                 href={href}
                 className={`studio-nav-item${active ? " is-active" : ""}`}
                 aria-current={active ? "page" : undefined}
+                onClick={() => setMobileNavOpen(false)}
               >
                 <Icon size={17} strokeWidth={1.8} />
                 <span>{label}</span>
@@ -211,6 +200,17 @@ export function StudioShell({ children }: { children: ReactNode }) {
 
       <div className="studio-main-column">
         <header className="studio-topbar">
+          <Button
+            className="studio-mobile-menu"
+            variant="ghost"
+            size="icon"
+            aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"}
+            aria-controls="studio-sidebar"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((open) => !open)}
+          >
+            {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
+          </Button>
           <div className="studio-breadcrumb">
             <span>{STUDIO_WEB_COPY.BRAND.BREADCRUMB_ROOT}</span>
             <span>/</span>
@@ -227,9 +227,13 @@ export function StudioShell({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               size="sm"
+              aria-label={STUDIO_WEB_COPY.BRAND.NEW_PROVIDER_CTA}
               onClick={() => router.push(StudioWebRoute.PROVIDERS)}
             >
-              <Plus size={14} /> {STUDIO_WEB_COPY.BRAND.NEW_PROVIDER_CTA}
+              <Plus size={14} />
+              <span className="studio-new-provider-label">
+                {STUDIO_WEB_COPY.BRAND.NEW_PROVIDER_CTA}
+              </span>
             </Button>
           </div>
         </header>

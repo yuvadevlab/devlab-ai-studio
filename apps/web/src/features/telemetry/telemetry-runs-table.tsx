@@ -46,29 +46,34 @@ export function TelemetryRunsTable({
             copy.NO_VALUE;
           return (
             <TableRow key={run.id}>
-              <TableCell className="studio-muted-label">
+              <TableCell className="studio-muted-label" data-label={copy.DATE_TIME}>
                 {new Date(run.createdAt).toLocaleString()}
               </TableCell>
-              <TableCell className="studio-mono">
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.OVERVIEW.COL_PROFILE}>
                 {run.profile?.slug ?? run.profileSlug ?? copy.NO_VALUE}
               </TableCell>
-              <TableCell className="studio-mono">{model}</TableCell>
-              <TableCell className="studio-muted-label">
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.OVERVIEW.COL_MODEL}>
+                {model}
+              </TableCell>
+              <TableCell
+                className="studio-muted-label"
+                data-label={STUDIO_WEB_COPY.OVERVIEW.COL_TOKENS}
+              >
                 {run.tokensIn.toLocaleString()} / {run.tokensOut.toLocaleString()}
               </TableCell>
-              <TableCell className="studio-mono">
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.OVERVIEW.COL_COST}>
                 ${Number(run.totalCostUsd ?? 0).toFixed(4)}
               </TableCell>
-              <TableCell className="studio-mono">
+              <TableCell className="studio-mono" data-label={STUDIO_WEB_COPY.OVERVIEW.COL_LATENCY}>
                 {getRunLatency(run)} {copy.MS}
               </TableCell>
-              <TableCell>
+              <TableCell data-label={STUDIO_WEB_COPY.OVERVIEW.COL_STATUS}>
                 <StudioStatusPill
                   tone={resolveTelemetryStatusTone(run.status)}
                   label={run.status}
                 />
               </TableCell>
-              <TableCell>
+              <TableCell className="studio-table-actions-cell" data-label={copy.DETAILS}>
                 <Button
                   variant="ghost"
                   size="sm"
