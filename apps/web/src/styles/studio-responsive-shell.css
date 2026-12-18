@@ -1,0 +1,144 @@
+@layer dl-app {
+  .studio-mobile-menu,
+  .studio-mobile-backdrop {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    .studio-sidebar {
+      z-index: 40;
+      width: min(292px, calc(100vw - 48px));
+      align-items: stretch;
+      padding: 16px 12px 12px;
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition:
+        transform 180ms ease,
+        visibility 180ms ease;
+    }
+
+    .studio-sidebar.is-mobile-open {
+      transform: translateX(0);
+      visibility: visible;
+    }
+
+    .studio-brand-name,
+    .studio-brand-build {
+      display: inline;
+    }
+
+    .studio-sidebar-label {
+      display: block;
+      margin: 24px 9px 10px;
+    }
+
+    .studio-sidebar .studio-app-switcher select {
+      display: block;
+    }
+
+    .studio-nav-item span:nth-child(2) {
+      display: inline;
+    }
+
+    .studio-usage-line {
+      display: flex;
+    }
+
+    .studio-usage-track {
+      display: block;
+    }
+
+    .studio-user-copy {
+      display: grid;
+    }
+
+    .studio-nav-item {
+      min-height: 44px;
+      justify-content: flex-start;
+      padding: 0 11px;
+    }
+
+    .studio-user-row {
+      flex-direction: row;
+      padding-top: 10px;
+    }
+
+    .studio-main-column {
+      margin-left: 0;
+    }
+
+    .studio-mobile-menu {
+      display: inline-flex;
+      flex: 0 0 36px;
+    }
+
+    .studio-mobile-backdrop {
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: color-mix(in oklab, var(--background) 48%, transparent);
+      backdrop-filter: blur(2px);
+    }
+
+    .studio-main {
+      max-width: 100%;
+      padding: 24px var(--studio-page-gutter) 30px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .studio-topbar {
+      height: 56px;
+      flex-basis: 56px;
+      gap: 8px;
+      padding-inline: 16px;
+    }
+
+    .studio-breadcrumb {
+      min-width: 0;
+      flex: 1;
+      gap: 0;
+    }
+
+    .studio-breadcrumb span {
+      display: none;
+    }
+
+    .studio-topbar-actions {
+      flex-shrink: 0;
+      gap: 4px;
+    }
+
+    .studio-topbar-app,
+    .studio-topbar-separator {
+      display: none;
+    }
+
+    .studio-topbar-actions > button {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+    }
+
+    .studio-new-provider-label {
+      display: none;
+    }
+
+    .studio-main {
+      padding: 18px 16px 24px;
+    }
+
+    .studio-footer {
+      min-height: 48px;
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 16px;
+      font-size: 9px;
+    }
+  }
+}

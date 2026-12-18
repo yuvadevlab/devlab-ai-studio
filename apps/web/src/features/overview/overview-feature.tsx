@@ -17,12 +17,6 @@ import {
   StudioPageHeader,
   StudioPanel,
   StudioStatusPill,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Workflow,
   type StudioModelBarItem,
 } from "@devlab-ai-studio/ui";
@@ -35,12 +29,8 @@ import {
   fetchProviders,
   fetchRecentRuns,
 } from "@/lib/studio-api";
-import {
-  buildRunCostSparklinePoints,
-  resolveErrorRateTone,
-  resolveRunModel,
-  resolveRunTone,
-} from "./overview.helpers";
+import { buildRunCostSparklinePoints, resolveErrorRateTone } from "./overview.helpers";
+import { OverviewRunsTable } from "./overview-runs-table";
 
 /** Gateway overview feature: 4 KPI cards, recent runs table, and top models by cost. */
 export function OverviewFeature() {
@@ -180,38 +170,7 @@ export function OverviewFeature() {
                   description={STUDIO_WEB_COPY.TELEMETRY.EMPTY_DESC}
                 />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_PROFILE}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_MODEL}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_TOKENS}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_COST}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_STATUS}</TableHead>
-                      <TableHead>{STUDIO_WEB_COPY.OVERVIEW.COL_LATENCY}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {runs.slice(0, 10).map((run) => (
-                      <TableRow key={run.id}>
-                        <TableCell className="studio-mono">
-                          {run.profile?.slug ?? run.profileSlug ?? "—"}
-                        </TableCell>
-                        <TableCell className="studio-mono">{resolveRunModel(run)}</TableCell>
-                        <TableCell>{(run.tokensIn + run.tokensOut).toLocaleString()}</TableCell>
-                        <TableCell className="studio-mono">
-                          ${Number(run.totalCostUsd).toFixed(4)}
-                        </TableCell>
-                        <TableCell>
-                          <StudioStatusPill tone={resolveRunTone(run.status)} label={run.status} />
-                        </TableCell>
-                        <TableCell className="studio-mono">
-                          {run.durationMs ?? run.latencyMs ?? 0} ms
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <OverviewRunsTable runs={runs.slice(0, 10)} />
               )}
             </StudioPanel>
 

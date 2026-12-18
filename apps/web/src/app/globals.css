@@ -4,6 +4,10 @@
 @import "../styles/studio-shell.css";
 @import "../styles/studio-panels.css";
 @import "../styles/studio-marketing.css";
+@import "../styles/studio-responsive-shell.css";
+@import "../styles/studio-responsive-panels.css";
+@import "../styles/studio-responsive-tables.css";
+@import "../styles/studio-responsive-marketing.css";
 
 :root,
 html,
