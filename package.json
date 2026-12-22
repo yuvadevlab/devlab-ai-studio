@@ -14,6 +14,9 @@
   },
   "scripts": {
     "dev": "turbo dev",
+    "dev:api": "infisical run --env=dev --path=/api -- pnpm --filter @devlab-ai-studio/api dev",
+    "dev:gateway": "infisical run --env=dev --path=/gateway -- pnpm --filter @devlab-ai-studio/gateway dev",
+    "dev:web": "infisical run --env=dev --path=/web -- pnpm --filter @devlab-ai-studio/web dev",
     "build": "turbo build",
     "start": "turbo start",
     "clean": "turbo clean",
