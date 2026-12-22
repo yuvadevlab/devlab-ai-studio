@@ -110,6 +110,7 @@ devlab-ai-studio/
 ### Prerequisites
 
 - Node.js `>=24.16.0` and `pnpm@12.5.1`
+- [Infisical CLI](https://infisical.com/docs/cli/overview) (`brew install infisical/get-cli/infisical && infisical login`) — repo is pre-linked via `.infisical.json`
 - PostgreSQL database (`devlab_ai_studio`)
 - Running `devlab-portal` instance (`Web :3000`, `API :4000`) for SSO login
 
@@ -119,12 +120,15 @@ devlab-ai-studio/
 # 1. Install dependencies (auto-generates Prisma client via postinstall)
 pnpm install
 
-# 2. Configure env files from examples
-cp apps/api/.env.example apps/api/.env
-cp apps/gateway/.env.example apps/gateway/.env.local
-cp apps/web/.env.example apps/web/.env.local
+# 2. Authenticate with Infisical (one-time per machine; zero .env secrets on disk)
+infisical login
 
-# 3. Start Web (:3002), API (:4002), and Gateway (:8002)
+# 3. Start services with live dev secrets from Infisical
+pnpm dev:api      # Control Plane API (:4002)
+pnpm dev:gateway  # AI Streaming Gateway (:8002)
+pnpm dev:web      # Studio Web Console (:3002)
+
+# Or run with local .env files copied from .env.example:
 pnpm dev
 
 # 4. Run full verification suite
