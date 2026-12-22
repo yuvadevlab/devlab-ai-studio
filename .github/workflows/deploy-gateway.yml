@@ -1,5 +1,5 @@
 name: 🚢 Deploy Studio Gateway
-run-name: "🚢 Deploy Studio Gateway [Trunk → Staging → Prod] — ${{ github.sha }}"
+run-name: "🚢 Deploy Studio Gateway [Staging] — ${{ github.sha }}"
 
 on:
   push:
@@ -32,108 +32,17 @@ jobs:
       node-version: "24"
       run-tests: true
 
-  build-and-deploy-staging:
-    name: 🧪 Build Once & Deploy Staging (us-east1)
+  deploy-staging:
     needs: [validate]
-    environment: staging
-    runs-on: ubuntu-latest
-    outputs:
-      image: ${{ steps.meta.outputs.image }}
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Authenticate to Google Cloud via WIF
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
-          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Configure Artifact Registry
-        run: gcloud auth configure-docker us-east1-docker.pkg.dev --quiet
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Resolve Image Metadata
-        id: meta
-        run: |
-          IMAGE_TAG="us-east1-docker.pkg.dev/project-cbe181a6-46e7-4c7c-8e8/cloud-run-source-deploy/devlab-ai-studio-gateway:${{ github.sha }}"
-          echo "image=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
-
-      - name: Build & Push Studio Gateway
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile.gateway
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.image }}
-            us-east1-docker.pkg.dev/project-cbe181a6-46e7-4c7c-8e8/cloud-run-source-deploy/devlab-ai-studio-gateway:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Deploy Staging Studio Gateway
-        run: |
-          API_URL=$(gcloud run services describe "devlab-ai-studio-api-staging" --region us-east1 --format 'value(status.url)')
-          gcloud run deploy "devlab-ai-studio-gateway-staging" \
-            --image "${{ steps.meta.outputs.image }}" \
-            --region us-east1 \
-            --allow-unauthenticated \
-            --port 8002 \
-            --memory 512Mi \
-            --cpu 1 \
-            --cpu-boost \
-            --timeout 300 \
-            --min-instances 0 \
-            --max-instances 2 \
-            --cpu-throttling \
-            --concurrency 80 \
-            --startup-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3 \
-            --liveness-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3 \
-            --set-env-vars "^;;^NODE_ENV=development;;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ vars.DEVLAB_PORTAL_API_URL }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ vars.CORS_ALLOWED_ORIGINS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
-            --quiet
-
-      - name: Smoke Check Staging Health
-        run: |
-          STAGING_URL=$(gcloud run services describe "devlab-ai-studio-gateway-staging" --region us-east1 --format 'value(status.url)')
-          curl -fsS --retry 3 --retry-delay 5 "${STAGING_URL}/api/v1/health"
-
-  promote-prod:
-    name: 🚀 Promote Same Image to Prod (us-east1)
-    needs: [build-and-deploy-staging]
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - name: Authenticate to Google Cloud via WIF
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
-          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Deploy Prod Studio Gateway
-        run: |
-          API_URL=$(gcloud run services describe "devlab-ai-studio-api" --region us-east1 --format 'value(status.url)')
-          gcloud run deploy "devlab-ai-studio-gateway" \
-            --image "${{ needs.build-and-deploy-staging.outputs.image }}" \
-            --region us-east1 \
-            --allow-unauthenticated \
-            --port 8002 \
-            --memory 512Mi \
-            --cpu 1 \
-            --cpu-boost \
-            --timeout 300 \
-            --min-instances 0 \
-            --max-instances 2 \
-            --cpu-throttling \
-            --concurrency 80 \
-            --startup-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3 \
-            --liveness-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3 \
-            --set-env-vars "^;;^NODE_ENV=production;;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ vars.DEVLAB_PORTAL_API_URL }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ vars.CORS_ALLOWED_ORIGINS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
-            --quiet
+    uses: yuvadevlab/.github/.github/workflows/reusable-deploy-cloudrun.yml@main
+    with:
+      service-name: devlab-ai-studio-gateway-staging
+      image-name: devlab-ai-studio-gateway
+      dockerfile: Dockerfile.gateway
+      port: 8002
+      timeout: 300
+      infisical-project-slug: devlab-ai-studio-a-rl-h
+      infisical-env-slug: staging
+      infisical-secret-path: /gateway
+      env-var-keys: "NODE_ENV,STUDIO_API_URL,DEVLAB_PORTAL_API_URL,DEVLAB_API_KEY,CORS_ALLOWED_ORIGINS,UPSTASH_REDIS_REST_URL,UPSTASH_REDIS_REST_TOKEN"
+    secrets: inherit

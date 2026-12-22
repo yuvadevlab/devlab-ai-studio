@@ -1,0 +1,21 @@
+name: 🚀 Promote Studio Web to Production
+run-name: "🚀 Promote Studio Web → Prod"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-web-studio
+  cancel-in-progress: false
+
+jobs:
+  promote-prod:
+    uses: yuvadevlab/.github/.github/workflows/reusable-promote-vercel.yml@main
+    with:
+      vercel-org-id: "team_fW0qyZrycvNcoUp9wonfwATQ"
+      vercel-project-id: "prj_RC2leNB3rW5DC0OOI0S77mjgt2aJ"
+      node-version: "24"
+    secrets: inherit

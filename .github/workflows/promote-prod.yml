@@ -1,0 +1,57 @@
+name: 🚀 Promote Studio to Production
+run-name: "🚀 Promote Studio (${{ inputs.target }}) → Prod"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Service to promote to Production"
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - api
+          - gateway
+      image_tag:
+        description: "Image tag/SHA to promote (default: latest verified staging build)"
+        required: false
+        type: string
+        default: latest
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: promote-prod-studio
+  cancel-in-progress: false
+
+jobs:
+  promote-api:
+    if: inputs.target == 'all' || inputs.target == 'api'
+    uses: yuvadevlab/.github/.github/workflows/reusable-promote-cloudrun.yml@main
+    with:
+      service-name: devlab-ai-studio-api
+      image-tag: ${{ inputs.image_tag || 'latest' }}
+      port: 4002
+      max-instances: 2
+      infisical-project-slug: devlab-ai-studio-a-rl-h
+      infisical-secret-path: /api
+      env-var-keys: "NODE_ENV,DATABASE_URL,DEVLAB_PORTAL_API_URL,DEVLAB_API_KEY,MASTER_KEY_HEX,CORS_ALLOWED_ORIGINS"
+    secrets: inherit
+
+  promote-gateway:
+    needs: [promote-api]
+    if: ${{ always() && (inputs.target == 'all' || inputs.target == 'gateway') && needs.promote-api.result != 'failure' && needs.promote-api.result != 'cancelled' }}
+    uses: yuvadevlab/.github/.github/workflows/reusable-promote-cloudrun.yml@main
+    with:
+      service-name: devlab-ai-studio-gateway
+      image-tag: ${{ inputs.image_tag || 'latest' }}
+      port: 8002
+      timeout: 300
+      max-instances: 2
+      infisical-project-slug: devlab-ai-studio-a-rl-h
+      infisical-secret-path: /gateway
+      env-var-keys: "NODE_ENV,STUDIO_API_URL,DEVLAB_PORTAL_API_URL,DEVLAB_API_KEY,CORS_ALLOWED_ORIGINS,UPSTASH_REDIS_REST_URL,UPSTASH_REDIS_REST_TOKEN"
+    secrets: inherit
