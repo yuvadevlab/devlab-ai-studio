@@ -1,5 +1,5 @@
 name: ▲ Deploy Studio Web to Vercel
-run-name: "▲ Deploy Studio Web [Staging → Prod] — ${{ github.sha }}"
+run-name: "▲ Deploy Studio Web [Staging] — ${{ github.sha }}"
 
 on:
   push:
