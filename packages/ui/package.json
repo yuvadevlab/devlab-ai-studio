@@ -32,8 +32,8 @@
     "react-dom": "^19.0.0"
   },
   "dependencies": {
-    "@yuva-devlab/tokens": "^2.3.0",
-    "@yuva-devlab/ui": "^5.2.2",
+    "@yuva-devlab/tokens": "^2.4.0",
+    "@yuva-devlab/ui": "^6.0.0",
     "lucide-react": "^0.575.0"
   },
   "devDependencies": {
