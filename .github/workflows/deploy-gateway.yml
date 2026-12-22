@@ -76,6 +76,16 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Fetch Staging Gateway Secrets from Infisical
+        uses: Infisical/secrets-action@v1
+        with:
+          method: universal
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: devlab-ai-studio-a-rl-h
+          env-slug: staging
+          secret-path: /gateway
+
       - name: Deploy Staging Studio Gateway
         run: |
           API_URL=$(gcloud run services describe "devlab-ai-studio-api-staging" --region us-east1 --format 'value(status.url)')
@@ -94,7 +104,7 @@ jobs:
             --concurrency 80 \
             --startup-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3 \
             --liveness-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3 \
-            --set-env-vars "^;;^NODE_ENV=development;;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ vars.DEVLAB_PORTAL_API_URL }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ vars.CORS_ALLOWED_ORIGINS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
+            --set-env-vars "^;;^NODE_ENV=${NODE_ENV:-development};;STUDIO_API_URL=${STUDIO_API_URL:-$API_URL};;DEVLAB_PORTAL_API_URL=${DEVLAB_PORTAL_API_URL};;DEVLAB_API_KEY=${DEVLAB_API_KEY};;CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS};;UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL};;UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN}" \
             --quiet
 
       - name: Smoke Check Staging Health
@@ -117,6 +127,16 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
+      - name: Fetch Prod Gateway Secrets from Infisical
+        uses: Infisical/secrets-action@v1
+        with:
+          method: universal
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: devlab-ai-studio-a-rl-h
+          env-slug: prod
+          secret-path: /gateway
+
       - name: Deploy Prod Studio Gateway
         run: |
           API_URL=$(gcloud run services describe "devlab-ai-studio-api" --region us-east1 --format 'value(status.url)')
@@ -135,5 +155,5 @@ jobs:
             --concurrency 80 \
             --startup-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=10,timeoutSeconds=5,failureThreshold=3 \
             --liveness-probe=httpGet.path=/api/v1/health,httpGet.port=8002,initialDelaySeconds=0,periodSeconds=30,timeoutSeconds=5,failureThreshold=3 \
-            --set-env-vars "^;;^NODE_ENV=production;;STUDIO_API_URL=${API_URL};;DEVLAB_PORTAL_API_URL=${{ vars.DEVLAB_PORTAL_API_URL }};;DEVLAB_API_KEY=${{ secrets.DEVLAB_API_KEY }};;CORS_ALLOWED_ORIGINS=${{ vars.CORS_ALLOWED_ORIGINS }};;UPSTASH_REDIS_REST_URL=${{ secrets.UPSTASH_REDIS_REST_URL }};;UPSTASH_REDIS_REST_TOKEN=${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" \
+            --set-env-vars "^;;^NODE_ENV=${NODE_ENV:-production};;STUDIO_API_URL=${STUDIO_API_URL:-$API_URL};;DEVLAB_PORTAL_API_URL=${DEVLAB_PORTAL_API_URL};;DEVLAB_API_KEY=${DEVLAB_API_KEY};;CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS};;UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL};;UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN}" \
             --quiet
