@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=.env.local --env-file-if-exists=.env node_modules/next/dist/bin/next dev -p 3002",
+    "dev:infisical": "infisical run --env=dev --path=/web -- next dev -p 3002",
     "build": "next build",
     "start": "node --env-file-if-exists=.env.local --env-file-if-exists=.env node_modules/next/dist/bin/next start -p 3012",
     "lint": "eslint . --max-warnings=0",
