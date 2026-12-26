@@ -20,6 +20,7 @@
 - **Architecture & Runbooks:** [`docs/architecture.md`](docs/architecture.md) · [`docs/deployment.md`](docs/deployment.md) · [`docs/adr/0001-portal-auth-and-tenant-isolation.md`](docs/adr/0001-portal-auth-and-tenant-isolation.md)
 - **Dual-Lens Features & Screens:** [`docs/features/README.md`](docs/features/README.md) — 100% coverage of every console screen, marketing page, API controller, and Gateway route from both User (UX) and Technical perspectives.
 - **App Guides:** [`apps/web/README.md`](apps/web/README.md) · [`apps/api/README.md`](apps/api/README.md) · [`apps/gateway/README.md`](apps/gateway/README.md)
+- **Repository:** [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 - **Agent Guidelines & Rules:** [AGENTS.md](AGENTS.md) · [`00-core-invariants.md`](.agents/rules/00-core-invariants.md) · [`02-backend-api.md`](.agents/rules/02-backend-api.md) · [`04-testing-standards.md`](.agents/rules/04-testing-standards.md)
 - **Specialized Agents (`.agents/agents/`):** [`studio-console.agent.md`](.agents/agents/studio-console.agent.md) · [`control-plane-api.agent.md`](.agents/agents/control-plane-api.agent.md) · [`gateway-router.agent.md`](.agents/agents/gateway-router.agent.md)
 - **Ecosystem Siblings:**
