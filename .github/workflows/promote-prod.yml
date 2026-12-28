@@ -1,4 +1,4 @@
-name: 🚀 Promote Studio to Production
+name: 🚀 Promote Studio → Prod
 run-name: "🚀 Promote Studio (${{ inputs.target }}) → Prod"
 
 on:
