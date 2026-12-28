@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, StudioInfoButton, StudioSelectField, X } from "@devlab-ai-studio/ui";
+import { Button, StudioInfoButton, StudioSelectField, Text, X } from "@devlab-ai-studio/ui";
 import { STUDIO_INFO_COPY } from "@/constants/ui-copy-info";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioModel } from "@/lib/studio-api";
@@ -25,7 +25,7 @@ export function FallbackModelsField({
     <div className="studio-field">
       <span className="studio-field-label">
         {STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACKS}
-        <small>{STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACK_HINT}</small>
+        <Text as="small">{STUDIO_WEB_COPY.PROFILES.FIELD_FALLBACK_HINT}</Text>
         <StudioInfoButton {...STUDIO_INFO_COPY.FALLBACK_MODELS} />
       </span>
       <div className="studio-tag-row">

@@ -9,6 +9,7 @@ import {
   StudioDrawer,
   StudioFormField,
   Switch,
+  Text,
 } from "@devlab-ai-studio/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioProvider } from "@/lib/studio-api";
@@ -44,7 +45,7 @@ export function ProviderFormDrawer(props: ProviderFormDrawerProps) {
       onClose={props.onClose}
     >
       <form className="studio-drawer-form" onSubmit={props.onSubmit}>
-        <p className="studio-form-note">{STUDIO_WEB_COPY.PROVIDERS.FORM_NOTE}</p>
+        <Text className="studio-form-note">{STUDIO_WEB_COPY.PROVIDERS.FORM_NOTE}</Text>
         <StudioFormField label={STUDIO_WEB_COPY.PROVIDERS.FIELD_NAME}>
           <Input
             value={props.name}
@@ -93,8 +94,8 @@ export function ProviderFormDrawer(props: ProviderFormDrawerProps) {
         </StudioFormField>
         <div className="studio-toggle-row">
           <span>
-            <strong>{STUDIO_WEB_COPY.PROVIDERS.FIELD_ACTIVE}</strong>
-            <small>{STUDIO_WEB_COPY.PROVIDERS.FIELD_ACTIVE_HINT}</small>
+            <Text as="strong">{STUDIO_WEB_COPY.PROVIDERS.FIELD_ACTIVE}</Text>
+            <Text as="small">{STUDIO_WEB_COPY.PROVIDERS.FIELD_ACTIVE_HINT}</Text>
           </span>
           <Switch checked={props.isActive} onCheckedChange={props.onActiveChange} />
         </div>

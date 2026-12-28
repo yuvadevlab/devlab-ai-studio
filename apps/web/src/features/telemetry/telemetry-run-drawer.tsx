@@ -1,6 +1,6 @@
 "use client";
 
-import { StudioDrawer, StudioStatusPill } from "@devlab-ai-studio/ui";
+import { Heading, StudioDrawer, StudioStatusPill, Text } from "@devlab-ai-studio/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioAgentRun } from "@/lib/studio-api";
 import { getRunLatency, resolveTelemetryStatusTone } from "./telemetry.helpers";
@@ -33,7 +33,9 @@ export function TelemetryRunDrawer({
         <div className="studio-feature-list">
           <div className="studio-feature-row">
             <span>{copy.RUN_ID}</span>
-            <code className="studio-mono">{run.traceId ?? run.id}</code>
+            <Text as="code" className="studio-mono">
+              {run.traceId ?? run.id}
+            </Text>
           </div>
           <div className="studio-feature-row">
             <span>{copy.RUN_STATUS}</span>
@@ -67,24 +69,26 @@ export function TelemetryRunDrawer({
           </div>
           <div className="studio-feature-row">
             <span>{copy.ERROR_CODE}</span>
-            <code className="studio-mono">{run.errorCode ?? copy.NO_ERROR}</code>
+            <Text as="code" className="studio-mono">
+              {run.errorCode ?? copy.NO_ERROR}
+            </Text>
           </div>
         </div>
       </section>
 
       <section className="studio-style-section">
-        <h3>{copy.ATTEMPTS}</h3>
+        <Heading as="h3">{copy.ATTEMPTS}</Heading>
         {attempts.length === 0 ? (
-          <p className="studio-form-note">{copy.NO_ATTEMPTS}</p>
+          <Text className="studio-form-note">{copy.NO_ATTEMPTS}</Text>
         ) : (
           <div className="studio-feature-list">
             {attempts.map((attempt) => (
               <div className="studio-style-section" key={attempt.id}>
                 <div className="studio-feature-row">
-                  <strong>
+                  <Text as="strong">
                     {copy.ATTEMPT} {attempt.attemptIndex + 1}
                     {attempt.isFallback ? ` · ${copy.FALLBACK}` : ""}
-                  </strong>
+                  </Text>
                   <StudioStatusPill
                     tone={resolveTelemetryStatusTone(attempt.status)}
                     label={attempt.status}
@@ -108,7 +112,7 @@ export function TelemetryRunDrawer({
                 {attempt.errorCode ? (
                   <div className="studio-feature-row">
                     <span>{copy.ERROR_CODE}</span>
-                    <code>{attempt.errorCode}</code>
+                    <Text as="code">{attempt.errorCode}</Text>
                   </div>
                 ) : null}
               </div>
@@ -118,16 +122,18 @@ export function TelemetryRunDrawer({
       </section>
 
       <section className="studio-style-section">
-        <h3>{copy.TOOLS}</h3>
+        <Heading as="h3">{copy.TOOLS}</Heading>
         {tools.length === 0 ? (
-          <p className="studio-form-note">{copy.NO_TOOLS}</p>
+          <Text className="studio-form-note">{copy.NO_TOOLS}</Text>
         ) : (
           <div className="studio-feature-list">
             {tools.map((tool) => (
               <div className="studio-style-section" key={tool.id}>
                 <div className="studio-feature-row">
                   <span>{copy.TOOL}</span>
-                  <code className="studio-mono">{tool.toolName}</code>
+                  <Text as="code" className="studio-mono">
+                    {tool.toolName}
+                  </Text>
                 </div>
                 <div className="studio-feature-row">
                   <span>{copy.RESULT}</span>
@@ -142,7 +148,7 @@ export function TelemetryRunDrawer({
                 {tool.errorCode ? (
                   <div className="studio-feature-row">
                     <span>{copy.ERROR_CODE}</span>
-                    <code>{tool.errorCode}</code>
+                    <Text as="code">{tool.errorCode}</Text>
                   </div>
                 ) : null}
               </div>
