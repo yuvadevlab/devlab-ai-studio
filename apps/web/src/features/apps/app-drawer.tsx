@@ -1,7 +1,15 @@
 "use client";
 
 import type { SyntheticEvent } from "react";
-import { Button, Check, Input, StudioDrawer, StudioFormField, Switch } from "@devlab-ai-studio/ui";
+import {
+  Button,
+  Check,
+  Input,
+  StudioDrawer,
+  StudioFormField,
+  Switch,
+  Text,
+} from "@devlab-ai-studio/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioConsumerApp } from "@/lib/studio-api";
 
@@ -36,7 +44,7 @@ export function AppDrawer(props: AppDrawerProps) {
       onClose={props.onClose}
     >
       <form className="studio-drawer-form" onSubmit={props.onSubmit}>
-        <p className="studio-form-note">{STUDIO_WEB_COPY.APPS.FORM_NOTE}</p>
+        <Text className="studio-form-note">{STUDIO_WEB_COPY.APPS.FORM_NOTE}</Text>
         <StudioFormField label={STUDIO_WEB_COPY.APPS.FIELD_NAME}>
           <Input
             value={props.name}
@@ -96,8 +104,8 @@ export function AppDrawer(props: AppDrawerProps) {
         {props.editing ? (
           <div className="studio-toggle-row">
             <span>
-              <strong>{STUDIO_WEB_COPY.APPS.FIELD_ACTIVE}</strong>
-              <small>{STUDIO_WEB_COPY.APPS.FIELD_ACTIVE_HINT}</small>
+              <Text as="strong">{STUDIO_WEB_COPY.APPS.FIELD_ACTIVE}</Text>
+              <Text as="small">{STUDIO_WEB_COPY.APPS.FIELD_ACTIVE_HINT}</Text>
             </span>
             <Switch checked={props.isActive} onCheckedChange={props.onActiveChange} />
           </div>

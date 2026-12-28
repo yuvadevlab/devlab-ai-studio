@@ -14,6 +14,7 @@ import {
   Plus,
   StudioSelectField,
   Sun,
+  Text,
   X,
   useTheme,
 } from "@devlab-ai-studio/ui";
@@ -161,11 +162,11 @@ export function StudioShell({ children }: { children: ReactNode }) {
         <div className="studio-sidebar-bottom">
           <div className="studio-usage-line">
             <span>{STUDIO_WEB_COPY.BRAND.BUDGET_LABEL}</span>
-            <strong>
+            <Text as="strong">
               {selectedApp
                 ? `$${spendUsd.toFixed(2)} / $${budgetUsd.toLocaleString()}`
                 : `$${budgetUsd.toLocaleString()}`}
-            </strong>
+            </Text>
           </div>
           <div className="studio-usage-track">
             <span style={{ width: `${budgetPct.toFixed(1)}%` }} />
@@ -175,8 +176,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
               {operatorInitials || STUDIO_WEB_COPY.BRAND.OPERATOR_INITIALS}
             </span>
             <span className="studio-user-copy">
-              <strong>{operatorName}</strong>
-              <small>{operatorRole}</small>
+              <Text as="strong">{operatorName}</Text>
+              <Text as="small">{operatorRole}</Text>
             </span>
             <Button
               variant="ghost"
@@ -214,7 +215,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
           <div className="studio-breadcrumb">
             <span>{STUDIO_WEB_COPY.BRAND.BREADCRUMB_ROOT}</span>
             <span>/</span>
-            <strong>{currentPage}</strong>
+            <Text as="strong">{currentPage}</Text>
           </div>
           <div className="studio-topbar-actions">
             {selectedApp ? (

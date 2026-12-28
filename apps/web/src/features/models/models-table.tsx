@@ -11,6 +11,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Text,
   Trash2,
 } from "@devlab-ai-studio/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
@@ -51,7 +52,7 @@ export function ModelsTable({
           {models.map((model) => (
             <TableRow key={model.id}>
               <TableCell data-label={STUDIO_WEB_COPY.MODELS.COL_MODEL}>
-                <strong>{model.displayName}</strong>
+                <Text as="strong">{model.displayName}</Text>
               </TableCell>
               <TableCell
                 className="studio-mono studio-muted-label"

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, StudioPanel } from "@devlab-ai-studio/ui";
+import { Bot, StudioPanel, Text } from "@devlab-ai-studio/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioProfile } from "@/lib/studio-api";
 
@@ -40,8 +40,10 @@ export function ProfileListPanel({
             >
               <Bot size={15} />
               <span>
-                <strong>{profile.name}</strong>{" "}
-                <small className="studio-muted-label">v{profile.versions[0]?.version ?? 1}</small>
+                <Text as="strong">{profile.name}</Text>{" "}
+                <Text as="small" className="studio-muted-label">
+                  v{profile.versions[0]?.version ?? 1}
+                </Text>
               </span>
             </button>
           );

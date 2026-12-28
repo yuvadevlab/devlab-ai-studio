@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@devlab-ai-studio/ui";
+import { Button, Heading, Text } from "@devlab-ai-studio/ui";
 import { STUDIO_MARKETING_COPY, type MarketingPageSpec } from "@/constants/marketing-copy";
 import { StudioWebRoute } from "@/constants/routes.constants";
 import { OpenConsoleButton } from "./open-console-button";
@@ -12,8 +12,8 @@ export function MarketingCapabilityPage({ page }: { page: MarketingPageSpec }) {
     <>
       <section className="studio-mkt-hero">
         <span className="studio-eyebrow">{page.eyebrow}</span>
-        <h1>{page.title}</h1>
-        <p>{page.description}</p>
+        <Heading as="h1">{page.title}</Heading>
+        <Text>{page.description}</Text>
         <div className="studio-mkt-cta-row">
           <OpenConsoleButton label={STUDIO_MARKETING_COPY.NAV.OPEN_CONSOLE} arrowSize={15} />
           <Link href={StudioWebRoute.HOME}>
@@ -25,8 +25,8 @@ export function MarketingCapabilityPage({ page }: { page: MarketingPageSpec }) {
       <section className="studio-mkt-grid-2">
         {page.highlights.map((item) => (
           <article key={item.title} className="studio-mkt-card">
-            <h2>{item.title}</h2>
-            <p>{item.detail}</p>
+            <Heading as="h2">{item.title}</Heading>
+            <Text>{item.detail}</Text>
           </article>
         ))}
       </section>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@devlab-ai-studio/ui";
+import { Button, Heading, Text } from "@devlab-ai-studio/ui";
 import { STUDIO_MARKETING_COPY } from "@/constants/marketing-copy";
 import { STUDIO_SITE_CONFIG } from "@/constants/seo.constants";
 import { OpenConsoleButton } from "./open-console-button";
@@ -47,8 +47,8 @@ export function MarketingHome() {
 
       <section className="studio-mkt-hero">
         <span className="studio-eyebrow">{STUDIO_MARKETING_COPY.HERO.EYEBROW}</span>
-        <h1>{STUDIO_MARKETING_COPY.HERO.TITLE}</h1>
-        <p>{STUDIO_MARKETING_COPY.HERO.SUBTITLE}</p>
+        <Heading as="h1">{STUDIO_MARKETING_COPY.HERO.TITLE}</Heading>
+        <Text>{STUDIO_MARKETING_COPY.HERO.SUBTITLE}</Text>
         <div className="studio-mkt-cta-row">
           <OpenConsoleButton label={STUDIO_MARKETING_COPY.HERO.PRIMARY_CTA} arrowSize={15} />
           <Link href="/features">
@@ -61,19 +61,19 @@ export function MarketingHome() {
         {STUDIO_MARKETING_COPY.PILLARS.map((pillar) => (
           <Link key={pillar.href} href={pillar.href} className="studio-mkt-card">
             <span className="studio-eyebrow">{pillar.eyebrow}</span>
-            <h2>{pillar.title}</h2>
-            <p>{pillar.description}</p>
+            <Heading as="h2">{pillar.title}</Heading>
+            <Text>{pillar.description}</Text>
           </Link>
         ))}
       </section>
 
       <section className="studio-mkt-faq">
-        <h2>FAQ</h2>
+        <Heading as="h2">FAQ</Heading>
         <div className="studio-mkt-grid">
           {STUDIO_MARKETING_COPY.FAQS.map((faq) => (
             <article key={faq.question} className="studio-mkt-card">
-              <h3>{faq.question}</h3>
-              <p>{faq.answer}</p>
+              <Heading as="h3">{faq.question}</Heading>
+              <Text>{faq.answer}</Text>
             </article>
           ))}
         </div>

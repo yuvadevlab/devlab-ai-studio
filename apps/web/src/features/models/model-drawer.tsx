@@ -10,6 +10,7 @@ import {
   StudioFormField,
   StudioSelectField,
   Switch,
+  Text,
 } from "@devlab-ai-studio/ui";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import type { StudioModel, StudioProvider } from "@/lib/studio-api";
@@ -48,7 +49,7 @@ export function ModelFormDrawer(props: ModelFormDrawerProps) {
       onClose={props.onClose}
     >
       <form className="studio-drawer-form" onSubmit={props.onSubmit}>
-        <p className="studio-form-note">{STUDIO_WEB_COPY.MODELS.FORM_NOTE}</p>
+        <Text className="studio-form-note">{STUDIO_WEB_COPY.MODELS.FORM_NOTE}</Text>
         <StudioFormField label={STUDIO_WEB_COPY.MODELS.FIELD_PROVIDER}>
           {props.editing ? (
             <Input
@@ -124,8 +125,8 @@ export function ModelFormDrawer(props: ModelFormDrawerProps) {
         </StudioFormField>
         <div className="studio-toggle-row">
           <span>
-            <strong>{STUDIO_WEB_COPY.MODELS.FIELD_DEPRECATED}</strong>
-            <small>{STUDIO_WEB_COPY.MODELS.FIELD_DEPRECATED_HINT}</small>
+            <Text as="strong">{STUDIO_WEB_COPY.MODELS.FIELD_DEPRECATED}</Text>
+            <Text as="small">{STUDIO_WEB_COPY.MODELS.FIELD_DEPRECATED_HINT}</Text>
           </span>
           <Switch checked={props.isDeprecated} onCheckedChange={props.onDeprecatedChange} />
         </div>

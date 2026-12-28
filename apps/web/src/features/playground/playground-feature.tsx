@@ -12,6 +12,7 @@ import {
   Button,
   Check,
   EmptyState,
+  Heading,
   Input,
   LoaderCircle,
   RotateCcw,
@@ -22,6 +23,7 @@ import {
   StudioSelectField,
   StudioStatusPill,
   StudioStatusTone,
+  Text,
   Textarea,
 } from "@devlab-ai-studio/ui";
 import { StudioQueryKey, StudioWebDefaults } from "@/constants/routes.constants";
@@ -153,7 +155,7 @@ export function PlaygroundFeature() {
       <section className="studio-playground-layout">
         <aside className="studio-playground-config">
           <div className="studio-panel-heading" style={{ padding: 0, borderBottom: 0 }}>
-            <h2>{STUDIO_WEB_COPY.PLAYGROUND.CONFIG_TITLE}</h2>
+            <Heading as="h2">{STUDIO_WEB_COPY.PLAYGROUND.CONFIG_TITLE}</Heading>
             <Button
               type="button"
               variant="ghost"
@@ -196,7 +198,7 @@ export function PlaygroundFeature() {
 
         <div className="studio-chat-pane">
           <div className="studio-panel-heading">
-            <strong>{STUDIO_WEB_COPY.PLAYGROUND.CONVERSATION_TITLE}</strong>
+            <Text as="strong">{STUDIO_WEB_COPY.PLAYGROUND.CONVERSATION_TITLE}</Text>
             <span className="studio-mono">{resolvedProfileSlug}</span>
           </div>
 
@@ -232,13 +234,15 @@ export function PlaygroundFeature() {
 
           <div className="studio-panel-footnote">
             <span>
-              {STUDIO_WEB_COPY.PLAYGROUND.USAGE_PROMPT}: <strong>{usage.tokensIn}</strong>
+              {STUDIO_WEB_COPY.PLAYGROUND.USAGE_PROMPT}: <Text as="strong">{usage.tokensIn}</Text>
             </span>
             <span>
-              {STUDIO_WEB_COPY.PLAYGROUND.USAGE_COMPLETION}: <strong>{usage.tokensOut}</strong>
+              {STUDIO_WEB_COPY.PLAYGROUND.USAGE_COMPLETION}:{" "}
+              <Text as="strong">{usage.tokensOut}</Text>
             </span>
             <span>
-              {STUDIO_WEB_COPY.PLAYGROUND.USAGE_LATENCY}: <strong>{usage.latencyMs} ms</strong>
+              {STUDIO_WEB_COPY.PLAYGROUND.USAGE_LATENCY}:{" "}
+              <Text as="strong">{usage.latencyMs} ms</Text>
             </span>
             <span style={{ marginLeft: "auto" }}>
               <Check size={11} /> {STUDIO_WEB_COPY.PLAYGROUND.LIVE_LABEL}
