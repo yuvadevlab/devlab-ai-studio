@@ -1,0 +1,32 @@
+name: 🚀 Promote Studio API → Prod
+run-name: "🚀 Promote Studio API → Prod (${{ inputs.image_tag }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag/SHA to promote (default: latest verified staging build)"
+        required: false
+        type: string
+        default: latest
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: promote-prod-studio-api
+  cancel-in-progress: false
+
+jobs:
+  promote-prod:
+    uses: yuvadevlab/.github/.github/workflows/reusable-promote-cloudrun.yml@main
+    with:
+      service-name: devlab-ai-studio-api
+      image-tag: ${{ inputs.image_tag || 'latest' }}
+      port: 4002
+      max-instances: 2
+      infisical-project-slug: devlab-ai-studio-a-rl-h
+      infisical-secret-path: /api
+      env-var-keys: "NODE_ENV,DATABASE_URL,DEVLAB_PORTAL_API_URL,DEVLAB_API_KEY,MASTER_KEY_HEX,CORS_ALLOWED_ORIGINS"
+    secrets: inherit
