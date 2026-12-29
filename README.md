@@ -47,7 +47,7 @@
 flowchart TD
     Browser["Operator Browser"]
     FinAI["FinAI Consumer (fin-ai)"]
-    Portal["DevLab Portal API (:4000)<br/>RS256 JWKS & M2M Keys"]
+    Portal["DevLab Portal API (:4001)<br/>RS256 JWKS & M2M Keys"]
 
     subgraph AIStudio["DevLab AI Studio"]
         Web["Studio Web Console<br/>Next.js 15 (:3002)"]
@@ -113,7 +113,7 @@ devlab-ai-studio/
 - Node.js `>=24.16.0` and `pnpm@12.5.1`
 - [Infisical CLI](https://infisical.com/docs/cli/overview) (`brew install infisical/get-cli/infisical && infisical login`) — repo is pre-linked via `.infisical.json`
 - PostgreSQL database (`devlab_ai_studio`)
-- Running `devlab-portal` instance (`Web :3000`, `API :4000`) for SSO login
+- Running `devlab-portal` instance (`Web :3001`, `API :4001`) for SSO login
 
 ### Setup & Run
 
@@ -143,7 +143,7 @@ pnpm check
 | Variable                            | Service          | Description                                                                             |
 | ----------------------------------- | ---------------- | --------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                      | `api`            | Pooled PostgreSQL connection string for `devlab_ai_studio`                              |
-| `DEVLAB_PORTAL_API_URL`             | `api`, `gateway` | Portal API URL for JWKS verification & M2M validation (`http://localhost:4000` locally) |
+| `DEVLAB_PORTAL_API_URL`             | `api`, `gateway` | Portal API URL for JWKS verification & M2M validation (`http://localhost:4001` locally) |
 | `STUDIO_MASTER_KEY`                 | `api`            | 64-char hex AES-256-GCM master key for encrypting provider secrets                      |
 | `CORS_ALLOWED_ORIGINS`              | `api`, `gateway` | Comma-separated allowed browser origins                                                 |
 | `STUDIO_API_URL`                    | `gateway`        | Internal URL of `apps/api` (`http://localhost:4002` locally)                            |

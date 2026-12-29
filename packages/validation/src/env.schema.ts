@@ -26,7 +26,7 @@ export const apiEnvSchema = z
     LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
     LOG_REQUESTS: booleanFlagSchema,
     MASTER_KEY_HEX: z.string().regex(HEX_64_REGEX).optional(),
-    DEVLAB_PORTAL_API_URL: z.string().url().default("http://localhost:4000"),
+    DEVLAB_PORTAL_API_URL: z.string().url().default("http://localhost:4001"),
     DEVLAB_APP_ID: z.string().min(1).default("ai-studio"),
   })
   .superRefine((env, ctx) => {
@@ -80,7 +80,7 @@ export const gatewayEnvSchema = z
       .default(SERVER_DEFAULTS.PROFILE_CACHE_TTL_MS),
     LOG_ENABLED: booleanFlagSchema,
     LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
-    DEVLAB_PORTAL_API_URL: z.string().url().default("http://localhost:4000"),
+    DEVLAB_PORTAL_API_URL: z.string().url().default("http://localhost:4001"),
     DEVLAB_API_KEY: z.string().optional(),
   })
   .superRefine((env, ctx) => {
