@@ -68,10 +68,10 @@ export const SERVER_DEFAULTS = {
   TELEMETRY_STREAM_KEY: "devlab:ai:telemetry",
   DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/devlab_ai_studio",
   STUDIO_API_URL: "http://localhost:4002",
-  PORTAL_API_URL: "http://localhost:4000",
-  PORTAL_WEB_URL: "http://localhost:3000",
+  PORTAL_API_URL: "http://localhost:4001",
+  PORTAL_WEB_URL: "http://localhost:3001",
   API_CORS_ORIGINS: "http://localhost:3002",
-  GATEWAY_CORS_ORIGINS: "http://localhost:3001,http://localhost:3002",
+  GATEWAY_CORS_ORIGINS: "http://localhost:3003,http://localhost:3002",
 } as const;
 
 /** Cryptographic constants for AES-256-GCM secret encryption and app key generation. */

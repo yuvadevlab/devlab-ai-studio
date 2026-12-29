@@ -52,8 +52,8 @@ export const StudioWebDefaults = {
   PORTAL_WEB_URL:
     process.env.NEXT_PUBLIC_DEVLAB_PORTAL_WEB_URL ||
     process.env.NEXT_PUBLIC_DEVLAB_PORTAL_URL ||
-    "http://localhost:3000",
-  PORTAL_API_URL: process.env.NEXT_PUBLIC_DEVLAB_PORTAL_API_URL || "http://localhost:4000",
+    "http://localhost:3001",
+  PORTAL_API_URL: process.env.NEXT_PUBLIC_DEVLAB_PORTAL_API_URL || "http://localhost:4001",
 } as const;
 
 /** Builds a DevLab Portal SSO login URL using centralized query parameter enums. */
