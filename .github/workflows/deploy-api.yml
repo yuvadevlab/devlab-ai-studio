@@ -10,7 +10,6 @@ on:
       - "packages/**"
       - "Dockerfile.api"
       - "package.json"
-      - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - ".github/workflows/deploy-api.yml"
   workflow_dispatch:
@@ -24,8 +23,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    name: 🔍 Detect API Changes
+    uses: yuvadevlab/.github/.github/workflows/reusable-detect-changes.yml@main
+    with:
+      target-dir: "apps/api"
+      extra-paths: "Dockerfile.api,package.json,pnpm-workspace.yaml,.github/workflows/deploy-api.yml"
+
   validate:
     name: ⚡ Pre-Flight Quality Gate
+    needs: [changes]
+    if: needs.changes.outputs.should-deploy == 'true'
     uses: yuvadevlab/.github/.github/workflows/reusable-ci.yml@main
     with:
       node-version: "24"

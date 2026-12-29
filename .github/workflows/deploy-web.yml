@@ -9,7 +9,6 @@ on:
       - "apps/web/**"
       - "packages/**"
       - "package.json"
-      - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
@@ -22,7 +21,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    name: 🔍 Detect Web Changes
+    uses: yuvadevlab/.github/.github/workflows/reusable-detect-changes.yml@main
+    with:
+      target-dir: "apps/web"
+      extra-paths: "package.json,pnpm-workspace.yaml,.github/workflows/deploy-web.yml"
+
   deploy:
+    needs: [changes]
+    if: needs.changes.outputs.should-deploy == 'true'
     uses: yuvadevlab/.github/.github/workflows/reusable-deploy-vercel.yml@main
     with:
       app-dir: "apps/web"
