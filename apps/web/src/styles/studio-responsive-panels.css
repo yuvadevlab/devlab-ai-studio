@@ -1,5 +1,5 @@
 @layer dl-app {
-  @media (max-width: 900px) {
+  @media (max-width: 1023px) {
     .studio-profile-grid,
     .studio-style-grid,
     .studio-feature-list {
@@ -31,7 +31,7 @@
     }
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: 639px) {
     .studio-page {
       gap: 14px;
     }

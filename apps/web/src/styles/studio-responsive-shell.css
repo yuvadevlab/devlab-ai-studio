@@ -4,7 +4,7 @@
     display: none;
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 1023px) {
     .studio-sidebar {
       z-index: 40;
       width: min(292px, calc(100vw - 48px));
@@ -90,7 +90,7 @@
     }
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: 639px) {
     .studio-topbar {
       height: 56px;
       flex-basis: 56px;
