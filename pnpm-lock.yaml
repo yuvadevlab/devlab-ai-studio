@@ -436,11 +436,11 @@ importers:
   packages/ui:
     dependencies:
       '@yuva-devlab/tokens':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^3.1.0
+        version: 3.1.0
       '@yuva-devlab/ui':
-        specifier: ^8.0.0
-        version: 8.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@3.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)
+        specifier: ^9.0.0
+        version: 9.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)
       lucide-react:
         specifier: ^0.575.0
         version: 0.575.0(react@19.3.1)
@@ -2714,13 +2714,13 @@ packages:
   '@yuva-devlab/resilience@0.2.2':
     resolution: {integrity: sha512-Q8MYdVjHNwKsaVSdszl7CKfT07BF0WQL2ejs/Nnf2qT7KccQBZL26ZQYUIfnLNWk8VTqZYr2AX5DLdS9OAqZkw==}
 
-  '@yuva-devlab/tokens@3.0.0':
-    resolution: {integrity: sha512-6EMP9Iibl3vuRdniXEIEVghKBECmXH6uxPem3ogXuDrZCodSlwgGminHWqaupLllUe3clYtmeJfhYsrFlP2bOQ==}
+  '@yuva-devlab/tokens@3.1.0':
+    resolution: {integrity: sha512-W9tawV92zFUNBdCWUtqBe/vIR0YC7TC++6Z39ierwOazLSoQ5sXZVGz4vPbHswnWPSd1nc0WpeQ0q88f2SHjdw==}
 
-  '@yuva-devlab/ui@8.0.0':
-    resolution: {integrity: sha512-EpAiBtyUbaqJle7uIcEMfZ4zp7dIYZRc7QEAcIO8Ew26C8m1NuVidbM164ezWaldwPmQSzJP9+bO1KGkxn2qpw==}
+  '@yuva-devlab/ui@9.0.0':
+    resolution: {integrity: sha512-rECkaKEG6KX1qu9n8ZKuPtTtQ28Q98v85l3A/MdLCNdAVzX0XJdgDRV1KyOvFtR80aWgGU17nHhUV+2vDWb/GQ==}
     peerDependencies:
-      '@yuva-devlab/tokens': '>=3.0.0'
+      '@yuva-devlab/tokens': '>=3.1.0'
       react: ^19.0.0
       react-dom: ^19.0.0
       sonner: ^2.0.0
@@ -7935,9 +7935,9 @@ snapshots:
     dependencies:
       '@yuva-devlab/errors': 0.2.1
 
-  '@yuva-devlab/tokens@3.0.0': {}
+  '@yuva-devlab/tokens@3.1.0': {}
 
-  '@yuva-devlab/ui@8.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@3.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)':
+  '@yuva-devlab/ui@9.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@yuva-devlab/tokens@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)':
     dependencies:
       '@radix-ui/react-accordion': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-alert-dialog': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -7965,7 +7965,7 @@ snapshots:
       '@radix-ui/react-toggle': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-toggle-group': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tooltip': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@yuva-devlab/tokens': 3.0.0
+      '@yuva-devlab/tokens': 3.1.0
       class-variance-authority: 0.7.1
       clsx: 2.1.1
       cmdk: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
