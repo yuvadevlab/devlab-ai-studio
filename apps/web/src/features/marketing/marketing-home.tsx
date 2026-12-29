@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Button, Heading, Text } from "@devlab-ai-studio/ui";
 import { STUDIO_MARKETING_COPY } from "@/constants/marketing-copy";
 import { STUDIO_SITE_CONFIG } from "@/constants/seo.constants";
+import { JsonLdScript } from "./json-ld-script";
 import { OpenConsoleButton } from "./open-console-button";
 
 /** Public SEO landing page with structured JSON-LD schema and core platform pillars. */
@@ -12,17 +13,30 @@ export function MarketingHome() {
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "@id": `${STUDIO_SITE_CONFIG.BASE_URL}/#organization`,
+        name: STUDIO_SITE_CONFIG.AUTHOR,
+        url: STUDIO_SITE_CONFIG.BASE_URL,
+        sameAs: [STUDIO_SITE_CONFIG.AUTHOR_URL],
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${STUDIO_SITE_CONFIG.BASE_URL}/#website`,
+        name: STUDIO_SITE_CONFIG.NAME,
+        url: STUDIO_SITE_CONFIG.BASE_URL,
+        description: STUDIO_SITE_CONFIG.DESCRIPTION,
+        publisher: { "@id": `${STUDIO_SITE_CONFIG.BASE_URL}/#organization` },
+      },
+      {
         "@type": "SoftwareApplication",
+        "@id": `${STUDIO_SITE_CONFIG.BASE_URL}/#software`,
         name: STUDIO_SITE_CONFIG.NAME,
         applicationCategory: "DeveloperApplication",
         operatingSystem: "Web",
         description: STUDIO_SITE_CONFIG.DESCRIPTION,
         url: STUDIO_SITE_CONFIG.BASE_URL,
-        author: {
-          "@type": "Organization",
-          name: STUDIO_SITE_CONFIG.AUTHOR,
-          url: STUDIO_SITE_CONFIG.AUTHOR_URL,
-        },
+        author: { "@id": `${STUDIO_SITE_CONFIG.BASE_URL}/#organization` },
+        publisher: { "@id": `${STUDIO_SITE_CONFIG.BASE_URL}/#organization` },
       },
       {
         "@type": "FAQPage",
@@ -40,10 +54,7 @@ export function MarketingHome() {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <JsonLdScript data={jsonLd} />
 
       <section className="studio-mkt-hero">
         <span className="studio-eyebrow">{STUDIO_MARKETING_COPY.HERO.EYEBROW}</span>
@@ -68,7 +79,7 @@ export function MarketingHome() {
       </section>
 
       <section className="studio-mkt-faq">
-        <Heading as="h2">FAQ</Heading>
+        <Heading as="h2">{STUDIO_MARKETING_COPY.NAV.FAQ_HEADING}</Heading>
         <div className="studio-mkt-grid">
           {STUDIO_MARKETING_COPY.FAQS.map((faq) => (
             <article key={faq.question} className="studio-mkt-card">

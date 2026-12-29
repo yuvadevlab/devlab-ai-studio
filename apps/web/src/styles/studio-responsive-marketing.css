@@ -1,5 +1,5 @@
 @layer dl-app {
-  @media (max-width: 860px) {
+  @media (max-width: 1023px) {
     .studio-mkt-header-inner {
       height: auto;
       min-height: 64px;
@@ -45,7 +45,7 @@
     }
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: 639px) {
     .studio-mkt-main {
       gap: 32px;
       padding: 28px 16px 40px;
