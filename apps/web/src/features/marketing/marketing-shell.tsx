@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Hexagon } from "@devlab-ai-studio/ui";
 import { STUDIO_MARKETING_COPY } from "@/constants/marketing-copy";
-import { StudioWebRoute } from "@/constants/routes.constants";
+import { StudioWebDefaults, StudioWebRoute } from "@/constants/routes.constants";
 import { STUDIO_WEB_COPY } from "@/constants/ui-copy";
 import { OpenConsoleButton } from "./open-console-button";
 
@@ -16,6 +16,8 @@ const MARKETING_NAV_ITEMS = [
   { href: "/cost-telemetry", label: STUDIO_MARKETING_COPY.NAV.TELEMETRY },
   { href: "/about", label: STUDIO_MARKETING_COPY.NAV.ABOUT },
 ] as const;
+
+const REQUEST_ACCESS_URL = `${StudioWebDefaults.PORTAL_WEB_URL.replace(/\/+$/, "")}/request-access?app=devlab-ai-studio`;
 
 const MARKETING_FOOTER_LINKS = [
   { href: "/about", label: STUDIO_MARKETING_COPY.FOOTER.ABOUT },
@@ -72,6 +74,9 @@ export function MarketingShell({ children }: { children: ReactNode }) {
         <div className="studio-mkt-footer-inner">
           <span>{STUDIO_MARKETING_COPY.FOOTER.COPYRIGHT}</span>
           <div className="studio-mkt-footer-links">
+            <a href={REQUEST_ACCESS_URL} target="_blank" rel="noopener noreferrer">
+              {STUDIO_MARKETING_COPY.FOOTER.REQUEST_ACCESS}
+            </a>
             {MARKETING_FOOTER_LINKS.map(({ href, label }) => {
               const isActive = pathname === href;
               return (

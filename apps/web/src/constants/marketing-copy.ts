@@ -4,6 +4,8 @@
  * @module @devlab-ai-studio/web/constants/marketing
  */
 
+import { STUDIO_MARKETING_FAQS } from "./marketing-faqs";
+
 export interface MarketingPageSpec {
   slug: string;
   eyebrow: string;
@@ -23,6 +25,8 @@ export const STUDIO_MARKETING_COPY = {
     ABOUT: "About",
     OPEN_CONSOLE: "Open Console",
     BACK_HOME: "Back to overview",
+    BREADCRUMB_HOME: "Home",
+    FAQ_HEADING: "Frequently Asked Questions",
   },
   HERO: {
     EYEBROW: "DEVLAB PLATFORM · AI GATEWAY & CONTROL PLANE",
@@ -55,25 +59,10 @@ export const STUDIO_MARKETING_COPY = {
       href: "/cost-telemetry",
     },
   ],
-  FAQS: [
-    {
-      question: "Which LLM providers does DevLab AI Studio support?",
-      answer:
-        "DevLab AI Studio supports OpenAI, Anthropic, Google Gemini, Groq, Ollama, and any OpenAI-compatible endpoint with AES-256-GCM encrypted API keys.",
-    },
-    {
-      question: "How do consumer applications authenticate with the AI Gateway?",
-      answer:
-        "Consumer apps authenticate with DevLab Portal User JWTs (verified via RS256 JWKS), Portal M2M keys (dlk_*), or scoped SHA-256 app keys. The Gateway verifies every request and enforces monthly app budgets before streaming.",
-    },
-    {
-      question: "Can I update agent prompts and routing without redeploying apps?",
-      answer:
-        "Yes. Agent profiles are versioned in the Control Plane. Publishing a new version updates Gateway routing and policy bounds within seconds.",
-    },
-  ],
+  FAQS: STUDIO_MARKETING_FAQS,
   FOOTER: {
     COPYRIGHT: "© 2026 Yuva DevLab. Built for unified AI governance.",
+    REQUEST_ACCESS: "Request Access",
     PRIVACY: "Privacy Policy",
     TERMS: "Terms of Service",
     ABOUT: "About",
