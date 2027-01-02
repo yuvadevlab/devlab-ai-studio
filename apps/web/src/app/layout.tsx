@@ -23,10 +23,6 @@ export const metadata: Metadata = {
   publisher: STUDIO_SITE_CONFIG.AUTHOR,
   keywords: [...STUDIO_SITE_CONFIG.KEYWORDS],
   manifest: "/manifest.webmanifest",
-  icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/apple-icon", type: "image/png" }],
-  },
   openGraph: {
     type: "website",
     locale: "en_US",
