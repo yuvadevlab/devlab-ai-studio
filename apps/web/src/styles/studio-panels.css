@@ -181,11 +181,14 @@
   }
 
   .studio-profile-item strong {
+    font-size: 12px;
+    line-height: 1.35;
     font-weight: 550;
   }
 
   .studio-profile-item small {
     font-size: 10px;
+    line-height: 1.25;
   }
 
   .studio-profile-item:hover {
