@@ -6,7 +6,7 @@ Accepted (Implemented & Deployed)
 
 ## Context
 
-DevLab AI Studio serves both human operators (`apps/web`) and programmatic consumer apps (`fin-ai`) across multiple tenants. Sharing raw provider keys or maintaining separate user tables in Studio would duplicate identity management and risk cross-tenant data leakage.
+DevLab AI Studio serves both human operators (`apps/web`) and programmatic consumer apps (`fin-ai`, `quant-ai`) across multiple tenants. Sharing raw provider keys or maintaining separate user tables in Studio would duplicate identity management and risk cross-tenant data leakage.
 
 ## Decision
 
